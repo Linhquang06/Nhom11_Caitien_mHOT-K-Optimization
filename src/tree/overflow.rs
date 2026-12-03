@@ -102,10 +102,8 @@ impl<H: Hasher> HOTTree<H> {
                     // Extract leaf_count before materialize (materialize consumes SplitChild)
                     let left_leaf_count = l.total_leaf_count();
                     let right_leaf_count = r.total_leaf_count();
-                    let (l_ref, l_height) =
-                        self.materialize_split_child_deferred(l)?;
-                    let (r_ref, r_height) =
-                        self.materialize_split_child_deferred(r)?;
+                    let (l_ref, l_height) = self.materialize_split_child_deferred(l)?;
+                    let (r_ref, r_height) = self.materialize_split_child_deferred(r)?;
 
                     *bi_node = BiNode {
                         discriminative_bit: d,
@@ -305,7 +303,6 @@ impl<H: Hasher> HOTTree<H> {
 
         self.integrate_binode_upwards_deferred(stack, &mut bi_node)
     }
-
 }
 
 #[cfg(test)]
@@ -335,7 +332,7 @@ mod tests {
 
         // Step 1: Insert 32 keys, all keys' first byte = 0x00, subsequent bytes different
         // This ensures the node's first_disc_bit >= 8 (since first 8 bits are all same)
-        for i in 0u8..32 {
+        for i in 0u8..crate::config::K as u8 {
             let mut key = [0u8; 32];
             key[1] = i; // Distinguish in second byte
             tree.insert(&key, format!("value_{}", i).into_bytes())
@@ -347,7 +344,7 @@ mod tests {
 
         // Verify there are 32 leaves at this point
         let count_before = tree.iter().count();
-        assert_eq!(count_before, 32, "Should have 32 leaves");
+        assert_eq!(count_before, crate::config::K, "Should have K leaves");
 
         // Step 2: Insert a new key with first byte = 0x80
         // This key differs from all existing keys at bit 0
@@ -363,7 +360,7 @@ mod tests {
 
         // Verify leaf count
         let count_after = tree.iter().count();
-        assert_eq!(count_after, 33, "Should have 33 leaves");
+        assert_eq!(count_after, crate::config::K + 1, "Should have K+1 leaves");
 
         // Step 4: Verify leaf_count via lower_bound proof
         // If leaf_count is wrong, rank calculation will be incorrect
@@ -376,16 +373,13 @@ mod tests {
         // Key verification: check root's child_leaf_counts
         // If overflow path's leaf_count fix is correct, should be [32, 1]
         // If incorrect (old code), would be [0, 1] or similar
-        assert!(
-            !proof.path.is_empty(),
-            "Path should not be empty"
-        );
+        assert!(!proof.path.is_empty(), "Path should not be empty");
 
         let root_entry = &proof.path[0];
         let total_leaf_count: u32 = root_entry.child_leaf_counts.iter().sum();
 
         assert_eq!(
-            total_leaf_count, 33,
+            total_leaf_count, (crate::config::K + 1) as u32,
             "Root's child_leaf_counts sum should be 33, but is {}.\n\
              child_leaf_counts = {:?}\n\
              This indicates overflow disc_bit < first_bit branch has incorrect leaf_count calculation",
@@ -410,7 +404,7 @@ mod tests {
         };
         assert_eq!(
             sorted_counts,
-            vec![1, 32],
+            vec![1, crate::config::K as u32],
             "child_leaf_counts should be [1, 32] or [32, 1], but is {:?}",
             root_entry.child_leaf_counts
         );
@@ -467,7 +461,7 @@ mod tests {
             left: NodeRef::Real(leaf3_id),
             right: NodeRef::Real(leaf4_id),
             height: parent_height + 1,
-            left_leaf_count: 1, // leaf3 is a leaf
+            left_leaf_count: 1,  // leaf3 is a leaf
             right_leaf_count: 1, // leaf4 is a leaf
         };
 

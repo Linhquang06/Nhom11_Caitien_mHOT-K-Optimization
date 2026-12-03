@@ -2,7 +2,8 @@
 
 use super::core::PersistentHOTNode;
 use super::types::{InsertInformation, NodeRef};
-use crate::bits::pdep32;
+use crate::bits::pdep_key;
+use crate::config::{Mask, PKey};
 
 impl PersistentHOTNode {
     /// Normal Insert: add new entry, return new node
@@ -38,7 +39,7 @@ impl PersistentHOTNode {
         let is_new_bit = (new_node.extraction_masks[bit_chunk] & bit_mask) == 0;
 
         // Step 2: If it's a new bit, update extraction_masks and re-encode sparse keys
-        let new_bit_mask: u32 = if is_new_bit {
+        let new_bit_mask: PKey = if is_new_bit {
             // First add to extraction_masks (so get_mask_for_bit can work)
             new_node.extraction_masks[bit_chunk] |= bit_mask;
             // Update first_disc_bit cache (if new bit is smaller)
@@ -59,7 +60,7 @@ impl PersistentHOTNode {
             // Re-encode all existing sparse keys using PDEP
             for i in 0..new_node.len() {
                 new_node.sparse_partial_keys[i] =
-                    pdep32(new_node.sparse_partial_keys[i], deposit_mask);
+                    pdep_key(new_node.sparse_partial_keys[i], deposit_mask);
             }
 
             new_bit_mask
@@ -88,13 +89,19 @@ impl PersistentHOTNode {
 
         // Step 6: Insert new entry (use copy_within to shift)
         let old_len = new_node.len();
-        new_node.sparse_partial_keys.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .sparse_partial_keys
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.sparse_partial_keys[insert_pos] = new_sparse_key;
 
-        new_node.children.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .children
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.children[insert_pos] = child;
 
-        new_node.child_leaf_count.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .child_leaf_count
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.child_leaf_count[insert_pos] = 1; // Newly inserted is a single leaf
 
         // 6d. Update used_entries_mask (dense packing)
@@ -126,8 +133,8 @@ impl PersistentHOTNode {
         let is_new_bit = (new_node.extraction_masks[bit_chunk] & bit_mask) == 0;
 
         // Step 2: If it's a new bit, update extraction_masks and re-encode sparse keys
-        let mut deposit_mask: Option<u32> = None;
-        let new_bit_mask: u32 = if is_new_bit {
+        let mut deposit_mask: Option<Mask> = None;
+        let new_bit_mask: PKey = if is_new_bit {
             new_node.extraction_masks[bit_chunk] |= bit_mask;
             // Update first_disc_bit cache (if new bit is smaller)
             if new_bit < new_node.first_disc_bit {
@@ -145,7 +152,7 @@ impl PersistentHOTNode {
             // Re-encode all existing sparse keys using PDEP
             for i in 0..new_node.len() {
                 new_node.sparse_partial_keys[i] =
-                    pdep32(new_node.sparse_partial_keys[i], deposit_mask_value);
+                    pdep_key(new_node.sparse_partial_keys[i], deposit_mask_value);
             }
 
             new_bit_mask
@@ -155,9 +162,9 @@ impl PersistentHOTNode {
 
         // Step 3: Update sparse keys of **all** entries in affected subtree
         // This is the key difference from with_new_entry!
-        let affected_mask = info.affected_subtree_mask;
+        let affected_mask: Mask = info.affected_subtree_mask;
         for i in 0..new_node.len() {
-            if (affected_mask & (1 << i)) != 0 {
+            if (affected_mask & ((1 as Mask) << i)) != 0 {
                 // This entry belongs to affected subtree
                 // Set its new bit to !new_bit_value (opposite of new key)
                 if info.new_bit_value {
@@ -173,7 +180,7 @@ impl PersistentHOTNode {
         // Step 4: Calculate sparse partial key for new entry
         // Based on subtree_prefix + new_bit_value (aligned with C++ addEntry)
         let base_prefix = match deposit_mask {
-            Some(mask) => pdep32(info.subtree_prefix_partial_key, mask),
+            Some(mask) => pdep_key(info.subtree_prefix_partial_key, mask),
             None => info.subtree_prefix_partial_key,
         };
         let new_sparse_key = if info.new_bit_value {
@@ -193,13 +200,19 @@ impl PersistentHOTNode {
         // Step 6: Insert new entry
         // Step 6: Insert new entry (use copy_within to shift)
         let old_len = new_node.len();
-        new_node.sparse_partial_keys.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .sparse_partial_keys
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.sparse_partial_keys[insert_pos] = new_sparse_key;
 
-        new_node.children.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .children
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.children[insert_pos] = child;
 
-        new_node.child_leaf_count.copy_within(insert_pos..old_len, insert_pos + 1);
+        new_node
+            .child_leaf_count
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         new_node.child_leaf_count[insert_pos] = 1; // Newly inserted is a single leaf
 
         new_node.set_len(old_len + 1);
@@ -234,8 +247,8 @@ impl PersistentHOTNode {
         let old_all_bits = self.get_all_mask_bits();
 
         // Step 2: If it's a new bit, update extraction_masks and re-encode sparse keys
-        let mut deposit_mask: Option<u32> = None;
-        let new_bit_mask: u32 = if is_new_bit {
+        let mut deposit_mask: Option<Mask> = None;
+        let new_bit_mask: PKey = if is_new_bit {
             self.extraction_masks[bit_chunk] |= bit_mask;
             // Update first_disc_bit cache (if new bit is smaller)
             if new_bit < self.first_disc_bit {
@@ -252,7 +265,7 @@ impl PersistentHOTNode {
             // Re-encode all existing sparse keys using PDEP
             for i in 0..self.len() {
                 self.sparse_partial_keys[i] =
-                    pdep32(self.sparse_partial_keys[i], deposit_mask_value);
+                    pdep_key(self.sparse_partial_keys[i], deposit_mask_value);
             }
 
             new_bit_mask
@@ -261,9 +274,9 @@ impl PersistentHOTNode {
         };
 
         // Step 3: Update sparse keys of **all** entries in affected subtree
-        let affected_mask = info.affected_subtree_mask;
+        let affected_mask: Mask = info.affected_subtree_mask;
         for i in 0..self.len() {
-            if (affected_mask & (1 << i)) != 0 {
+            if (affected_mask & ((1 as Mask) << i)) != 0 {
                 if !info.new_bit_value {
                     // New key's bit=0, affected entries' bit=1
                     self.sparse_partial_keys[i] |= new_bit_mask;
@@ -273,7 +286,7 @@ impl PersistentHOTNode {
 
         // Step 4: Calculate sparse partial key for new entry
         let base_prefix = match deposit_mask {
-            Some(mask) => pdep32(info.subtree_prefix_partial_key, mask),
+            Some(mask) => pdep_key(info.subtree_prefix_partial_key, mask),
             None => info.subtree_prefix_partial_key,
         };
         let new_sparse_key = if info.new_bit_value {
@@ -292,13 +305,16 @@ impl PersistentHOTNode {
 
         // Step 6: Insert new entry (use copy_within to shift)
         let old_len = self.len();
-        self.sparse_partial_keys.copy_within(insert_pos..old_len, insert_pos + 1);
+        self.sparse_partial_keys
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         self.sparse_partial_keys[insert_pos] = new_sparse_key;
 
-        self.children.copy_within(insert_pos..old_len, insert_pos + 1);
+        self.children
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         self.children[insert_pos] = child;
 
-        self.child_leaf_count.copy_within(insert_pos..old_len, insert_pos + 1);
+        self.child_leaf_count
+            .copy_within(insert_pos..old_len, insert_pos + 1);
         self.child_leaf_count[insert_pos] = 1; // Newly inserted is a single leaf
 
         self.set_len(old_len + 1);

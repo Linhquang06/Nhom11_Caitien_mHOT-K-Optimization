@@ -167,7 +167,10 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
         loop {
             if current_id.is_leaf() {
                 // Reached leaf
-                let leaf = self.tree.get_leaf(&current_id)?.ok_or(StoreError::NotFound)?;
+                let leaf = self
+                    .tree
+                    .get_leaf(&current_id)?
+                    .ok_or(StoreError::NotFound)?;
                 self.current_leaf = Some(CachedLeaf {
                     key: leaf.key,
                     value: leaf.value.clone(),
@@ -176,7 +179,10 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
             }
 
             // Internal node
-            let node = self.tree.get_node(&current_id)?.ok_or(StoreError::NotFound)?;
+            let node = self
+                .tree
+                .get_node(&current_id)?
+                .ok_or(StoreError::NotFound)?;
             let num_children = node.len();
 
             self.stack.push(IterStackEntry {
@@ -188,9 +194,12 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
             // Get first child
             current_id = match node.children[0] {
                 NodeRef::Real(id) => id,
-                NodeRef::Temp(_) => return Err(StoreError::InvalidState(
-                    "Iterator encountered Temp node - only committed data is supported".to_string()
-                )),
+                NodeRef::Temp(_) => {
+                    return Err(StoreError::InvalidState(
+                        "Iterator encountered Temp node - only committed data is supported"
+                            .to_string(),
+                    ))
+                }
             };
         }
     }
@@ -242,21 +251,23 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
     /// Search to leaf and record path
     ///
     /// Returns (leaf key, leaf value)
-    fn search_with_path(
-        &mut self,
-        root_id: NodeId,
-        key: &[u8; 32],
-    ) -> Result<([u8; 32], Vec<u8>)> {
+    fn search_with_path(&mut self, root_id: NodeId, key: &[u8; 32]) -> Result<([u8; 32], Vec<u8>)> {
         let mut current_id = root_id;
 
         loop {
             if current_id.is_leaf() {
-                let leaf = self.tree.get_leaf(&current_id)?.ok_or(StoreError::NotFound)?;
+                let leaf = self
+                    .tree
+                    .get_leaf(&current_id)?
+                    .ok_or(StoreError::NotFound)?;
                 return Ok((leaf.key, leaf.value.clone()));
             }
 
             // Internal node
-            let node = self.tree.get_node(&current_id)?.ok_or(StoreError::NotFound)?;
+            let node = self
+                .tree
+                .get_node(&current_id)?
+                .ok_or(StoreError::NotFound)?;
             let result = node.search(key);
             let num_children = node.len();
 
@@ -269,9 +280,12 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
             // Get next node
             current_id = match node.children[result.index] {
                 NodeRef::Real(id) => id,
-                NodeRef::Temp(_) => return Err(StoreError::InvalidState(
-                    "Iterator encountered Temp node - only committed data is supported".to_string()
-                )),
+                NodeRef::Temp(_) => {
+                    return Err(StoreError::InvalidState(
+                        "Iterator encountered Temp node - only committed data is supported"
+                            .to_string(),
+                    ))
+                }
             };
         }
     }
@@ -317,7 +331,7 @@ impl<'a, H: Hasher> HOTIterator<'a, H> {
         match node.children[index] {
             NodeRef::Real(id) => Ok(id),
             NodeRef::Temp(_) => Err(StoreError::InvalidState(
-                "Iterator encountered Temp node - only committed data is supported".to_string()
+                "Iterator encountered Temp node - only committed data is supported".to_string(),
             )),
         }
     }

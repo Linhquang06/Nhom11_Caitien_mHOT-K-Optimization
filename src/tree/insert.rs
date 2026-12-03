@@ -146,8 +146,7 @@ impl<H: Hasher> HOTTree<H> {
         value: Vec<u8>,
     ) -> Result<()> {
         // Phase 1: Search to leaf
-        let (mut stack, leaf_ref, existing_key) =
-            self.search_for_insert_deferred(root_ref, key)?;
+        let (mut stack, leaf_ref, existing_key) = self.search_for_insert_deferred(root_ref, key)?;
 
         // Same key: update value
         if existing_key == *key {
@@ -491,7 +490,7 @@ impl<H: Hasher> HOTTree<H> {
                     let node_mut = self.get_pending_node_mut(tid).unwrap();
                     node_mut.children[affected_index] = new_child_ref;
                     node_mut.child_leaf_count[affected_index] = 2; // Intermediate node contains 2 leaves
-                    // Need to propagate leaf_count_delta = 1 to ancestors
+                                                                   // Need to propagate leaf_count_delta = 1 to ancestors
                     if !stack.is_empty() {
                         self.propagate_pointer_updates_deferred(
                             std::mem::take(stack),
@@ -506,12 +505,17 @@ impl<H: Hasher> HOTTree<H> {
                     let mut new_parent = parent_node;
                     new_parent.children[affected_index] = new_child_ref;
                     new_parent.child_leaf_count[affected_index] = 2; // Intermediate node contains 2 leaves
-                    self.store_or_propagate_deferred(current_ref, new_parent, std::mem::take(stack), 1) // Add 1 leaf
+                    self.store_or_propagate_deferred(
+                        current_ref,
+                        new_parent,
+                        std::mem::take(stack),
+                        1,
+                    ) // Add 1 leaf
                 }
             }
         } else {
             // ===== Parent Pull Up =====
-            if parent_node.len() < 32 {
+            if parent_node.len() < crate::config::K {
                 let bi_node = BiNode::from_existing_and_new(
                     diff_bit,
                     existing_key,
@@ -520,7 +524,8 @@ impl<H: Hasher> HOTTree<H> {
                     bi_node_height,
                 );
 
-                let insert_info = parent_node.get_insert_information(affected_index, diff_bit, true);
+                let insert_info =
+                    parent_node.get_insert_information(affected_index, diff_bit, true);
 
                 match current_ref {
                     NodeRef::Temp(tid) => {
@@ -542,11 +547,17 @@ impl<H: Hasher> HOTTree<H> {
                         }
                     }
                     NodeRef::Real(_) => {
-                        let mut new_node = parent_node.with_new_entry_from_info(&insert_info, bi_node.right);
+                        let mut new_node =
+                            parent_node.with_new_entry_from_info(&insert_info, bi_node.right);
                         // with_new_entry_from_info has set child_leaf_count = 1 at insert_pos (bi_node.right)
                         new_node.children[affected_index] = bi_node.left;
                         new_node.child_leaf_count[affected_index] = bi_node.left_leaf_count;
-                        self.store_or_propagate_deferred(current_ref, new_node, std::mem::take(stack), 1) // Added 1 new leaf
+                        self.store_or_propagate_deferred(
+                            current_ref,
+                            new_node,
+                            std::mem::take(stack),
+                            1,
+                        ) // Added 1 new leaf
                     }
                 }
             } else {
@@ -594,7 +605,7 @@ impl<H: Hasher> HOTTree<H> {
             NodeRef::Temp(tid) => {
                 // ===== Temp path: attempt in-place modification =====
                 // First check if overflow is needed (within immutable borrow scope)
-                let is_full = node.len() >= 32;
+                let is_full = node.len() >= crate::config::K;
 
                 if is_full {
                     // Overflow: use scope isolation, no clone needed
@@ -623,7 +634,7 @@ impl<H: Hasher> HOTTree<H> {
             }
             NodeRef::Real(_) => {
                 // ===== Real path: maintain COW semantics =====
-                if node.len() >= 32 {
+                if node.len() >= crate::config::K {
                     return self.handle_overflow_normal_insert_deferred(
                         stack,
                         current_ref,
@@ -634,7 +645,8 @@ impl<H: Hasher> HOTTree<H> {
                 }
 
                 let new_node = node.with_new_entry_from_info(insert_info, leaf_ref);
-                self.store_or_propagate_deferred(current_ref, new_node, std::mem::take(stack), 1) // Add 1 leaf
+                self.store_or_propagate_deferred(current_ref, new_node, std::mem::take(stack), 1)
+                // Add 1 leaf
             }
         }
     }
@@ -688,7 +700,8 @@ impl<H: Hasher> HOTTree<H> {
                 }
                 NodeRef::Real(_) => {
                     // Real child node: COW
-                    let new_child_node = child_node.with_new_entry_from_info(&child_info, new_leaf_ref);
+                    let new_child_node =
+                        child_node.with_new_entry_from_info(&child_info, new_leaf_ref);
                     NodeRef::Temp(self.alloc_node(new_child_node))
                 }
             };

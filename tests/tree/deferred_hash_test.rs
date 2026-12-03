@@ -4,9 +4,9 @@
 //!
 //! Note: Immediate mode tests require the `immediate` feature to be enabled
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -92,7 +92,10 @@ fn test_deferred_matches_immediate_single() {
     tree2.insert(&key, value).unwrap();
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "Single key: immediate and deferred should produce same root");
+    assert_eq!(
+        root1, root2,
+        "Single key: immediate and deferred should produce same root"
+    );
 }
 
 /// Test: batch insert multiple keys - 100 keys
@@ -115,7 +118,10 @@ fn test_deferred_matches_immediate_batch_100() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "100 keys: immediate and deferred should produce same root");
+    assert_eq!(
+        root1, root2,
+        "100 keys: immediate and deferred should produce same root"
+    );
 }
 
 /// Test: batch insert multiple keys - 1000 keys
@@ -138,7 +144,10 @@ fn test_deferred_matches_immediate_batch_1000() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "1000 keys: immediate and deferred should produce same root");
+    assert_eq!(
+        root1, root2,
+        "1000 keys: immediate and deferred should produce same root"
+    );
 }
 
 /// Test: batch insert random keys
@@ -161,7 +170,10 @@ fn test_deferred_matches_immediate_random() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "Random keys: immediate and deferred should produce same root");
+    assert_eq!(
+        root1, root2,
+        "Random keys: immediate and deferred should produce same root"
+    );
 }
 
 /// Test: deferred mode allows reading data before commit
@@ -172,13 +184,18 @@ fn test_deferred_read_before_commit() {
     // Insert multiple keys
     let keys = get_sequential_keys(10);
     for (i, key) in keys.iter().enumerate() {
-        tree.insert(key, format!("value_{}", i).into_bytes()).unwrap();
+        tree.insert(key, format!("value_{}", i).into_bytes())
+            .unwrap();
     }
 
     // Should be able to read before commit
     for (i, key) in keys.iter().enumerate() {
         let result = tree.lookup(key).unwrap();
-        assert!(result.is_some(), "Key {} should be readable before commit", i);
+        assert!(
+            result.is_some(),
+            "Key {} should be readable before commit",
+            i
+        );
         assert_eq!(result.unwrap(), format!("value_{}", i).into_bytes());
     }
 
@@ -186,7 +203,11 @@ fn test_deferred_read_before_commit() {
     tree.commit_pending().unwrap();
     for (i, key) in keys.iter().enumerate() {
         let result = tree.lookup(key).unwrap();
-        assert!(result.is_some(), "Key {} should be readable after commit", i);
+        assert!(
+            result.is_some(),
+            "Key {} should be readable after commit",
+            i
+        );
     }
 }
 
@@ -233,23 +254,32 @@ fn test_multiple_commits() {
     tree2.commit_pending().unwrap();
 
     for (i, key) in keys.iter().skip(25).take(25).enumerate() {
-        tree2.insert(key, format!("v{}", i + 25).into_bytes()).unwrap();
+        tree2
+            .insert(key, format!("v{}", i + 25).into_bytes())
+            .unwrap();
     }
     tree2.commit_pending().unwrap();
 
     for (i, key) in keys.iter().skip(50).take(25).enumerate() {
-        tree2.insert(key, format!("v{}", i + 50).into_bytes()).unwrap();
+        tree2
+            .insert(key, format!("v{}", i + 50).into_bytes())
+            .unwrap();
     }
     tree2.commit_pending().unwrap();
 
     for (i, key) in keys.iter().skip(75).enumerate() {
-        tree2.insert(key, format!("v{}", i + 75).into_bytes()).unwrap();
+        tree2
+            .insert(key, format!("v{}", i + 75).into_bytes())
+            .unwrap();
     }
     tree2.commit_pending().unwrap();
 
     let root2 = tree2.root_id().cloned();
 
-    assert_eq!(root1, root2, "Multiple commits should produce same final root");
+    assert_eq!(
+        root1, root2,
+        "Multiple commits should produce same final root"
+    );
 }
 
 /// Test: large batch insert triggers overflow
@@ -273,7 +303,10 @@ fn test_deferred_with_overflow() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "10000 keys with overflow: should produce same root");
+    assert_eq!(
+        root1, root2,
+        "10000 keys with overflow: should produce same root"
+    );
 }
 
 /// Test: single node overflow boundary (33 keys trigger first overflow)
@@ -297,7 +330,10 @@ fn test_overflow_single_node_boundary() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "33 keys (single overflow): should produce same root");
+    assert_eq!(
+        root1, root2,
+        "33 keys (single overflow): should produce same root"
+    );
 }
 
 /// Test: multi-level Parent Pull Up (1000 keys trigger recursive overflow)
@@ -321,7 +357,10 @@ fn test_overflow_multilevel_parent_pullup() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "1000 keys (multi-level overflow): should produce same root");
+    assert_eq!(
+        root1, root2,
+        "1000 keys (multi-level overflow): should produce same root"
+    );
 }
 
 /// Test: mixed distribution scenario (complex interaction of sparse + dense keys)
@@ -361,7 +400,10 @@ fn test_overflow_mixed_distribution() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "Height gap scenario: should produce same root");
+    assert_eq!(
+        root1, root2,
+        "Height gap scenario: should produce same root"
+    );
 }
 
 // ============================================================================
@@ -413,7 +455,10 @@ fn test_deferred_reverse_order() {
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "Reverse order insertion should produce same root");
+    assert_eq!(
+        root1, root2,
+        "Reverse order insertion should produce same root"
+    );
 }
 
 /// Test: alternating insertion (evens first, odds second)
@@ -425,24 +470,35 @@ fn test_deferred_alternating_order() {
     // Immediate hash
     let mut tree1 = create_test_tree();
     for i in (0..500).step_by(2) {
-        tree1.insert(&keys[i], format!("v{}", i).into_bytes()).unwrap();
+        tree1
+            .insert(&keys[i], format!("v{}", i).into_bytes())
+            .unwrap();
     }
     for i in (1..500).step_by(2) {
-        tree1.insert(&keys[i], format!("v{}", i).into_bytes()).unwrap();
+        tree1
+            .insert(&keys[i], format!("v{}", i).into_bytes())
+            .unwrap();
     }
     let root1 = tree1.root_id().cloned();
 
     // Deferred hash
     let mut tree2 = create_deferred_tree();
     for i in (0..500).step_by(2) {
-        tree2.insert(&keys[i], format!("v{}", i).into_bytes()).unwrap();
+        tree2
+            .insert(&keys[i], format!("v{}", i).into_bytes())
+            .unwrap();
     }
     for i in (1..500).step_by(2) {
-        tree2.insert(&keys[i], format!("v{}", i).into_bytes()).unwrap();
+        tree2
+            .insert(&keys[i], format!("v{}", i).into_bytes())
+            .unwrap();
     }
     let root2 = tree2.commit_pending().unwrap();
 
-    assert_eq!(root1, root2, "Alternating order insertion should produce same root");
+    assert_eq!(
+        root1, root2,
+        "Alternating order insertion should produce same root"
+    );
 }
 
 /// Test: keys with common prefix (trigger specific overflow pattern)
@@ -487,13 +543,22 @@ fn test_deferred_interleaved_insert_lookup() {
 
         // Immediately query just-inserted key
         let result = tree.lookup(key).unwrap();
-        assert!(result.is_some(), "Key {} should be found immediately after insert", i);
+        assert!(
+            result.is_some(),
+            "Key {} should be found immediately after insert",
+            i
+        );
         assert_eq!(result.unwrap(), format!("v{}", i).into_bytes());
 
         // Query previously inserted keys
         for (j, prev_key) in keys.iter().take(i).enumerate() {
             let result = tree.lookup(prev_key).unwrap();
-            assert!(result.is_some(), "Previous key {} should still exist after inserting key {}", j, i);
+            assert!(
+                result.is_some(),
+                "Previous key {} should still exist after inserting key {}",
+                j,
+                i
+            );
         }
     }
 
@@ -523,7 +588,10 @@ fn test_deferred_lookup_nonexistent() {
     // Query again after commit
     tree.commit_pending().unwrap();
     let result = tree.lookup(&nonexistent).unwrap();
-    assert!(result.is_none(), "Nonexistent key should still return None after commit");
+    assert!(
+        result.is_none(),
+        "Nonexistent key should still return None after commit"
+    );
 }
 
 /// Test: value update (same key multiple inserts)
@@ -558,7 +626,7 @@ fn test_deferred_value_update() {
 /// Debug: Check tree height issue
 #[test]
 fn debug_tree_height_issue() {
-    use tiny_keccak::{Keccak, Hasher};
+    use tiny_keccak::{Hasher, Keccak};
 
     let mut tree = create_deferred_tree();
 
@@ -570,9 +638,9 @@ fn debug_tree_height_issue() {
         hasher.update(&i.to_be_bytes());
         let mut key = [0u8; 32];
         hasher.finalize(&mut key);
-        
+
         tree.insert(&key, vec![i as u8]).unwrap();
-        
+
         // Check every 1000 keys
         if (i + 1) % 1000 == 0 {
             // Get root node height
@@ -580,8 +648,12 @@ fn debug_tree_height_issue() {
                 match root_ref {
                     persistent_hot::node::NodeRef::Temp(tid) => {
                         if let Some(node) = tree.get_pending_node(*tid) {
-                            println!("After {} keys: root height = {}, pending_nodes = {}", 
-                                i + 1, node.height, tree.pending_nodes.len());
+                            println!(
+                                "After {} keys: root height = {}, pending_nodes = {}",
+                                i + 1,
+                                node.height,
+                                tree.pending_nodes.len()
+                            );
                         }
                     }
                     _ => {}
@@ -589,19 +661,23 @@ fn debug_tree_height_issue() {
             }
         }
     }
-    
+
     // Commit and check final height
     let root_id = tree.commit_pending().unwrap();
     if let Some(id) = root_id {
         if !id.is_leaf() {
             let node = tree.get_node(&id).unwrap().unwrap();
-            println!("Final tree after {} keys: root height = {}", num_keys, node.height);
+            println!(
+                "Final tree after {} keys: root height = {}",
+                num_keys, node.height
+            );
         }
     }
-    
+
     // Use collect_leaf_depths to check actual tree height
     let depths = tree.collect_leaf_depths().unwrap();
-    let max_depth = depths.iter()
+    let max_depth = depths
+        .iter()
         .enumerate()
         .filter(|(_, &count)| count > 0)
         .map(|(depth, _)| depth)

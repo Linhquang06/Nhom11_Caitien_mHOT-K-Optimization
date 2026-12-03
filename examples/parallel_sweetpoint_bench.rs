@@ -18,7 +18,9 @@ use rustc_hash::FxHashMap;
 use rayon::prelude::*;
 
 /// Test configuration
-const PENDING_COUNTS: &[usize] = &[50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000];
+const PENDING_COUNTS: &[usize] = &[
+    50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000,
+];
 const ITERATIONS: usize = 10;
 const WARMUP: usize = 3;
 
@@ -35,8 +37,10 @@ fn main() {
 }
 
 fn run_benchmark<H: Hasher>() {
-    println!("\n{:>6} | {:>10} | {:>10} | {:>8} | {:>10}",
-             "Nodes", "Serial(us)", "Parallel(us)", "Speedup", "Winner");
+    println!(
+        "\n{:>6} | {:>10} | {:>10} | {:>8} | {:>10}",
+        "Nodes", "Serial(us)", "Parallel(us)", "Speedup", "Winner"
+    );
     println!("{}", "-".repeat(60));
 
     for &count in PENDING_COUNTS {
@@ -68,8 +72,10 @@ fn run_benchmark<H: Hasher>() {
             "~Equal"
         };
 
-        println!("{:>6} | {:>10} | {:>10} | {:>8.2}x | {:>10}",
-                 count, serial_avg, parallel_avg, speedup, winner);
+        println!(
+            "{:>6} | {:>10} | {:>10} | {:>8.2}x | {:>10}",
+            count, serial_avg, parallel_avg, speedup, winner
+        );
     }
 }
 

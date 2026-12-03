@@ -2,6 +2,7 @@
 
 use super::core::PersistentHOTNode;
 use super::types::InsertInformation;
+use crate::config::{mask_for_len, Mask, PKey, K};
 
 impl PersistentHOTNode {
     /// Returns the smallest discriminative bit index (for Split partitioning)
@@ -34,15 +35,9 @@ impl PersistentHOTNode {
     /// - span = 3 → returns 0b111
     /// - span = 5 → returns 0b11111
     #[inline]
-    pub fn get_all_mask_bits(&self) -> u32 {
+    pub fn get_all_mask_bits(&self) -> Mask {
         let span = self.span();
-        if span >= 32 {
-            u32::MAX
-        } else if span == 0 {
-            0
-        } else {
-            (1u32 << span) - 1
-        }
+        mask_for_len(span as usize)
     }
 
     /// Get the mask corresponding to a key bit in sparse key
@@ -60,7 +55,7 @@ impl PersistentHOTNode {
     /// # Implementation
     /// Construct virtual key chunk with only target bit, then extract using PEXT.
     #[inline]
-    pub fn get_mask_for_bit(&self, bit: u16) -> u32 {
+    pub fn get_mask_for_bit(&self, bit: u16) -> Mask {
         let chunk = (bit / 64) as usize;
         let bit_in_chunk = bit % 64;
         let u64_bit_pos = 63 - bit_in_chunk; // MSB-first conversion
@@ -88,7 +83,7 @@ impl PersistentHOTNode {
         let lower_mask = single_bit - 1; // All bits lower than single_bit
         let bits_before = (mask & lower_mask).count_ones();
 
-        1u32 << (offset + bits_before)
+        (1 as Mask) << (offset + bits_before)
     }
 
     /// Get root mask for Split partitioning
@@ -98,7 +93,7 @@ impl PersistentHOTNode {
     /// **Note**: Since PEXT processes by chunk order, smallest key bit does not necessarily correspond to
     /// the highest bit of sparse key. Must calculate actual position via `get_mask_for_bit`.
     #[inline]
-    pub fn get_root_mask(&self) -> u32 {
+    pub fn get_root_mask(&self) -> Mask {
         match self.first_discriminative_bit() {
             Some(bit) => self.get_mask_for_bit(bit),
             None => 0,
@@ -138,10 +133,10 @@ impl PersistentHOTNode {
         let subtree_prefix = existing_mask & prefix_bits;
 
         // Find all entries satisfying (sparse & prefix) == subtree_prefix
-        let mut affected_mask = 0u32;
+        let mut affected_mask: Mask = 0;
         for i in 0..self.len() {
             if (self.sparse_partial_keys[i] & prefix_bits) == subtree_prefix {
-                affected_mask |= 1 << i;
+                affected_mask |= (1 as Mask) << i;
             }
         }
 
@@ -185,12 +180,12 @@ impl PersistentHOTNode {
     ///   they occupy highest few sparse positions within this chunk
     /// - chunk > target_chunk: All disc bits >= bit, stop
     #[inline]
-    pub(super) fn get_prefix_bits_mask(&self, bit: u16) -> u32 {
+    pub(super) fn get_prefix_bits_mask(&self, bit: u16) -> Mask {
         let target_chunk = (bit / 64) as usize;
         let bit_in_chunk = bit % 64;
         let target_u64_pos = 63 - bit_in_chunk;
 
-        let mut result = 0u32;
+        let mut result: Mask = 0;
         let mut offset = 0u32;
 
         for chunk in 0..4 {
@@ -201,12 +196,8 @@ impl PersistentHOTNode {
                 // All disc bits in this chunk < bit
                 // They occupy sparse positions [offset, offset + count_in_chunk)
                 if count_in_chunk > 0 {
-                    let contribution = if count_in_chunk >= 32 {
-                        u32::MAX
-                    } else {
-                        (1u32 << count_in_chunk) - 1
-                    };
-                    if offset < 32 {
+                    let contribution = mask_for_len(count_in_chunk as usize);
+                    if offset < K as u32 {
                         result |= contribution << offset;
                     }
                 }
@@ -226,13 +217,9 @@ impl PersistentHOTNode {
                     // Number of disc bits >= bit = count_in_chunk - count_lt_in_chunk
                     let count_ge_in_chunk = count_in_chunk - count_lt_in_chunk;
                     // Disc bits < bit occupy [offset + count_ge_in_chunk, offset + count_in_chunk)
-                    let contribution = if count_lt_in_chunk >= 32 {
-                        u32::MAX
-                    } else {
-                        (1u32 << count_lt_in_chunk) - 1
-                    };
+                    let contribution = mask_for_len(count_lt_in_chunk as usize);
                     let shift = offset + count_ge_in_chunk;
-                    if shift < 32 {
+                    if shift < K as u32 {
                         result |= contribution << shift;
                     }
                 }
@@ -275,11 +262,7 @@ impl PersistentHOTNode {
 
         // Track entries in current subtree (using bitmask)
         // Note: when len=32, 1u32 << 32 will overflow, use wrapping or conditional handling
-        let mut subtree_mask: u32 = if self.len() >= 32 {
-            u32::MAX
-        } else {
-            (1u32 << self.len()) - 1
-        }; // Initial: all entries
+        let mut subtree_mask: Mask = mask_for_len(self.len()); // Initial: all entries
 
         for &disc_bit in &disc_bits {
             // Get sparse key mask corresponding to this disc_bit
@@ -292,23 +275,27 @@ impl PersistentHOTNode {
             let target_bit_value = (target_sparse & sparse_mask) != 0;
 
             // Split current subtree into two halves
-            let mut left_mask = 0u32;  // bit = 0
-            let mut right_mask = 0u32; // bit = 1
+            let mut left_mask: Mask = 0; // bit = 0
+            let mut right_mask: Mask = 0; // bit = 1
 
             for i in 0..self.len() {
-                if (subtree_mask & (1 << i)) == 0 {
+                if (subtree_mask & ((1 as Mask) << i)) == 0 {
                     continue; // Not in current subtree
                 }
                 let entry_bit = (self.sparse_partial_keys[i] & sparse_mask) != 0;
                 if entry_bit {
-                    right_mask |= 1 << i;
+                    right_mask |= (1 as Mask) << i;
                 } else {
-                    left_mask |= 1 << i;
+                    left_mask |= (1 as Mask) << i;
                 }
             }
 
             // Select subtree containing target entry
-            let new_subtree = if target_bit_value { right_mask } else { left_mask };
+            let new_subtree = if target_bit_value {
+                right_mask
+            } else {
+                left_mask
+            };
 
             // If new subtree only has target entry, stop
             if new_subtree.count_ones() == 1 {
@@ -351,7 +338,7 @@ impl PersistentHOTNode {
     /// Find the position where sparse key should be inserted (maintain ascending order)
     ///
     /// Uses SIMD optimization (when AVX2 available)
-    pub fn find_insert_position(&self, sparse_key: u32) -> usize {
+    pub fn find_insert_position(&self, sparse_key: PKey) -> usize {
         crate::simd::simd_find_insert_position(
             &self.sparse_partial_keys,
             sparse_key,
@@ -380,12 +367,12 @@ impl PersistentHOTNode {
     ///
     /// mask of bits in sparse key that actually distinguish these entries
     #[inline]
-    pub fn get_relevant_bits_for_indices(&self, indices: &[usize]) -> u32 {
+    pub fn get_relevant_bits_for_indices(&self, indices: &[usize]) -> Mask {
         if indices.len() <= 1 {
             return 0;
         }
 
-        let mut relevant_bits = 0u32;
+        let mut relevant_bits: Mask = 0;
         for i in 1..indices.len() {
             let curr = self.sparse_partial_keys[indices[i]];
             let prev = self.sparse_partial_keys[indices[i - 1]];
@@ -407,7 +394,7 @@ impl PersistentHOTNode {
     /// # Returns
     ///
     /// New extraction_masks, only containing key bits corresponding to relevant_bits
-    pub fn rebuild_extraction_masks_from_relevant_bits(&self, relevant_bits: u32) -> [u64; 4] {
+    pub fn rebuild_extraction_masks_from_relevant_bits(&self, relevant_bits: Mask) -> [u64; 4] {
         let mut new_masks = [0u64; 4];
 
         // Traverse all discriminative bits, check if they are in relevant_bits
@@ -439,8 +426,8 @@ mod tests {
     }
 
     /// Original O(n²) implementation for verifying optimized version
-    fn get_prefix_bits_mask_naive(node: &PersistentHOTNode, bit: u16) -> u32 {
-        let mut mask = 0u32;
+    fn get_prefix_bits_mask_naive(node: &PersistentHOTNode, bit: u16) -> Mask {
+        let mut mask: Mask = 0;
         for disc_bit in node.discriminative_bits() {
             if disc_bit < bit {
                 mask |= node.get_mask_for_bit(disc_bit);
@@ -504,8 +491,10 @@ mod tests {
 
     #[test]
     fn test_prefix_bits_mask_full_span() {
-        // Near full span (32 bits)
-        let bits: Vec<u16> = (0..32).map(|i| i * 8).collect();
+        // Near full span (K discriminative bits)
+        let bits: Vec<u16> = (0..crate::config::K)
+            .map(|i| (i * (256 / crate::config::K)) as u16)
+            .collect();
         let node = make_test_node(&bits);
 
         for bit in [0, 8, 16, 128, 248, 255] {
@@ -578,12 +567,15 @@ impl PersistentHOTNode {
             } else {
                 "0".to_string()
             };
-            println!("  [{:2}] sparse={} ({}) -> {}", i, binary, sparse, child_type);
+            println!(
+                "  [{:2}] sparse={} ({}) -> {}",
+                i, binary, sparse, child_type
+            );
         }
 
         println!();
         println!("BiNode Tree:");
-        self.print_binode_tree_recursive(&disc_bits, 0, (1u32 << len) - 1, "  ", "");
+        self.print_binode_tree_recursive(&disc_bits, 0, mask_for_len(len), "  ", "");
     }
 
     /// Recursively print BiNode tree
@@ -591,7 +583,7 @@ impl PersistentHOTNode {
         &self,
         disc_bits: &[u16],
         bit_idx: usize,
-        entry_mask: u32,
+        entry_mask: Mask,
         prefix: &str,
         connector: &str,
     ) {
@@ -617,14 +609,14 @@ impl PersistentHOTNode {
         let disc_mask = self.get_mask_for_bit(disc_bit);
 
         // Split entries into left and right subtrees
-        let mut left_mask = 0u32;
-        let mut right_mask = 0u32;
+        let mut left_mask: Mask = 0;
+        let mut right_mask: Mask = 0;
         for i in 0..len {
-            if (entry_mask & (1 << i)) != 0 {
+            if (entry_mask & ((1 as Mask) << i)) != 0 {
                 if (self.sparse_partial_keys[i] & disc_mask) != 0 {
-                    right_mask |= 1 << i;
+                    right_mask |= (1 as Mask) << i;
                 } else {
-                    left_mask |= 1 << i;
+                    left_mask |= (1 as Mask) << i;
                 }
             }
         }
@@ -644,7 +636,11 @@ impl PersistentHOTNode {
 
         // Recursively print left and right subtrees
         if left_mask != 0 || right_mask != 0 {
-            let left_connector = if right_mask != 0 { "├─0→ " } else { "└─0→ " };
+            let left_connector = if right_mask != 0 {
+                "├─0→ "
+            } else {
+                "└─0→ "
+            };
             let right_connector = "└─1→ ";
 
             if left_mask != 0 {

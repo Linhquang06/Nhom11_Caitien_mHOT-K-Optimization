@@ -1,7 +1,7 @@
 // benches/commit_hotspots_bench.rs
-use criterion::{criterion_group, criterion_main, Criterion, Throughput, black_box, BatchSize};
+use criterion::{black_box, criterion_group, criterion_main, BatchSize, Criterion, Throughput};
 use kvdb_memorydb::create;
-use persistent_hot::{Blake3Hasher, HashingMode, HOTTree};
+use persistent_hot::{Blake3Hasher, HOTTree, HashingMode};
 use std::sync::Arc;
 
 fn bench_commit_hotspots(c: &mut Criterion) {

@@ -2,10 +2,10 @@
 //!
 //! Run: cargo run --example path_info_1m --release
 
+use persistent_hot::hash::Blake3Hasher;
+use persistent_hot::tree::{HOTTree, HashingMode};
 use std::sync::Arc;
 use std::time::Instant;
-use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{HashingMode, HOTTree};
 
 fn main() {
     let db = Arc::new(kvdb_memorydb::create(1));
@@ -26,7 +26,7 @@ fn main() {
             rng_state ^= rng_state >> 7;
             rng_state ^= rng_state << 17;
             let bytes = rng_state.to_le_bytes();
-            key[j*8..(j+1)*8].copy_from_slice(&bytes);
+            key[j * 8..(j + 1) * 8].copy_from_slice(&bytes);
         }
         tree.insert(&key, b"v".to_vec()).unwrap();
 
@@ -47,9 +47,7 @@ fn main() {
     assert_eq!(infos.len(), n);
 
     // Statistics PathMask size distribution
-    let mut path_mask_sizes: Vec<usize> = infos.iter()
-        .map(|info| info.path_mask_size())
-        .collect();
+    let mut path_mask_sizes: Vec<usize> = infos.iter().map(|info| info.path_mask_size()).collect();
     path_mask_sizes.sort();
 
     let min_size = path_mask_sizes[0];
@@ -59,25 +57,20 @@ fn main() {
     let avg_size: f64 = path_mask_sizes.iter().sum::<usize>() as f64 / path_mask_sizes.len() as f64;
 
     // max_d_path distribution
-    let mut d_paths: Vec<u16> = infos.iter()
-        .map(|info| info.max_d_path)
-        .collect();
+    let mut d_paths: Vec<u16> = infos.iter().map(|info| info.max_d_path).collect();
     d_paths.sort();
 
     // Depth distribution
-    let mut depths: Vec<usize> = infos.iter()
-        .map(|info| info.depth)
-        .collect();
+    let mut depths: Vec<usize> = infos.iter().map(|info| info.depth).collect();
     depths.sort();
 
     // Bits to forge distribution
-    let mut bits_to_forge: Vec<usize> = infos.iter()
-        .map(|info| info.bits_to_forge())
-        .collect();
+    let mut bits_to_forge: Vec<usize> = infos.iter().map(|info| info.bits_to_forge()).collect();
     bits_to_forge.sort();
 
     // Bits in PathMask > max_d_path
-    let mut extra_bits: Vec<usize> = infos.iter()
+    let mut extra_bits: Vec<usize> = infos
+        .iter()
         .map(|info| info.path_mask_bits_after_max_d_path())
         .collect();
     extra_bits.sort();
@@ -94,7 +87,10 @@ fn main() {
     println!("  Min:    {}", d_paths[0]);
     println!("  Max:    {}", *d_paths.last().unwrap());
     println!("  Median: {}", d_paths[d_paths.len() / 2]);
-    println!("  P99:    {}", d_paths[(d_paths.len() as f64 * 0.99) as usize]);
+    println!(
+        "  P99:    {}",
+        d_paths[(d_paths.len() as f64 * 0.99) as usize]
+    );
 
     println!("\nDepth distribution:");
     println!("  Min:    {}", depths[0]);
@@ -107,26 +103,37 @@ fn main() {
     println!("  Min:    {}", extra_bits[0]);
     println!("  Max:    {}", *extra_bits.last().unwrap());
     println!("  Median: {}", extra_bits[extra_bits.len() / 2]);
-    println!("  P99:    {}", extra_bits[(extra_bits.len() as f64 * 0.99) as usize]);
+    println!(
+        "  P99:    {}",
+        extra_bits[(extra_bits.len() as f64 * 0.99) as usize]
+    );
 
     println!("\nBits to forge (max_d_path + extra_bits):");
     println!("  Min:    {}", bits_to_forge[0]);
     println!("  Max:    {}", *bits_to_forge.last().unwrap());
     println!("  Median: {}", bits_to_forge[bits_to_forge.len() / 2]);
-    println!("  P99:    {}", bits_to_forge[(bits_to_forge.len() as f64 * 0.99) as usize]);
-    println!("  Avg:    {:.2}", bits_to_forge.iter().sum::<usize>() as f64 / bits_to_forge.len() as f64);
+    println!(
+        "  P99:    {}",
+        bits_to_forge[(bits_to_forge.len() as f64 * 0.99) as usize]
+    );
+    println!(
+        "  Avg:    {:.2}",
+        bits_to_forge.iter().sum::<usize>() as f64 / bits_to_forge.len() as f64
+    );
 
     // 52-bit limit check
     let over_52 = bits_to_forge.iter().filter(|&&b| b > 52).count();
     println!("\n52-bit limit check:");
-    println!("  Leaves requiring > 52 bits: {} ({:.4}%)",
+    println!(
+        "  Leaves requiring > 52 bits: {} ({:.4}%)",
         over_52,
         over_52 as f64 / infos.len() as f64 * 100.0
     );
 
     // Bits to forge distribution histogram
     println!("\nBits to forge histogram:");
-    let mut forge_histogram: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    let mut forge_histogram: std::collections::HashMap<usize, usize> =
+        std::collections::HashMap::new();
     for &b in &bits_to_forge {
         *forge_histogram.entry(b).or_insert(0) += 1;
     }
@@ -183,7 +190,8 @@ fn main() {
 
         // Histogram
         println!("\nmax_span histogram:");
-        let mut span_histogram: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut span_histogram: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::new();
         for &s in &max_spans {
             *span_histogram.entry(s).or_insert(0) += 1;
         }
@@ -205,19 +213,23 @@ fn main() {
     let analyze_time = start.elapsed();
     eprintln!("Analyze time: {:.2}s", analyze_time.as_secs_f64());
 
-    let total_nodes = pullup.already_sufficient + pullup.has_pullup_candidate + pullup.no_pullup_candidate;
+    let total_nodes =
+        pullup.already_sufficient + pullup.has_pullup_candidate + pullup.no_pullup_candidate;
     println!("\nTotal internal nodes analyzed: {}", total_nodes);
 
     println!("\nNode classification:");
-    println!("  Already sufficient (max_span >= 32): {} ({:.2}%)",
+    println!(
+        "  Already sufficient (max_span >= 32): {} ({:.2}%)",
         pullup.already_sufficient,
         pullup.already_sufficient as f64 / total_nodes as f64 * 100.0
     );
-    println!("  Has pullup candidate: {} ({:.2}%)",
+    println!(
+        "  Has pullup candidate: {} ({:.2}%)",
         pullup.has_pullup_candidate,
         pullup.has_pullup_candidate as f64 / total_nodes as f64 * 100.0
     );
-    println!("  No pullup candidate: {} ({:.2}%)",
+    println!(
+        "  No pullup candidate: {} ({:.2}%)",
         pullup.no_pullup_candidate,
         pullup.no_pullup_candidate as f64 / total_nodes as f64 * 100.0
     );

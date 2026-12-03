@@ -6,9 +6,9 @@ use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(feature = "async-flush")]
 use std::sync::atomic::{AtomicU64 as AsyncAtomicU64, Ordering as AsyncOrdering};
-use std::sync::Arc;
 #[cfg(feature = "async-flush")]
 use std::sync::mpsc;
+use std::sync::Arc;
 #[cfg(feature = "async-flush")]
 use std::sync::{Condvar, Mutex};
 #[cfg(feature = "async-flush")]
@@ -17,9 +17,9 @@ use std::thread::{self, JoinHandle};
 #[cfg(not(feature = "unbounded-cache"))]
 use std::hash::BuildHasherDefault;
 
-use kvdb::{DBOp, DBTransaction, KeyValueDB};
 #[cfg(not(feature = "unbounded-cache"))]
 use hashlink::LruCache;
+use kvdb::{DBOp, DBTransaction, KeyValueDB};
 use rustc_hash::FxHashMap;
 #[cfg(not(feature = "unbounded-cache"))]
 use rustc_hash::FxHasher;
@@ -218,7 +218,10 @@ impl AsyncFlushManager {
 
                 // Single flush covers all coalesced epochs
                 if let Err(e) = db.flush() {
-                    eprintln!("[AsyncFlushManager] Flush failed for epoch {}: {}", max_epoch, e);
+                    eprintln!(
+                        "[AsyncFlushManager] Flush failed for epoch {}: {}",
+                        max_epoch, e
+                    );
                     // Continue processing, don't interrupt thread
                 } else {
                     // Update last successfully flushed epoch (use coalesced max)
@@ -265,7 +268,9 @@ impl AsyncFlushManager {
     /// Uses Condvar wait instead of yield_now spinning to reduce CPU usage.
     pub fn wait_all_flushes(&self, current_epoch: u64) {
         // Send current epoch as sentinel
-        let _ = self.flush_tx.send(FlushRequest { epoch: current_epoch });
+        let _ = self.flush_tx.send(FlushRequest {
+            epoch: current_epoch,
+        });
 
         // Fast path: if already complete, return directly
         if self.last_flushed_epoch.load(AsyncOrdering::Acquire) >= current_epoch {
@@ -274,9 +279,12 @@ impl AsyncFlushManager {
 
         // Use Condvar to wait until last_flushed_epoch >= current_epoch
         let guard = self.flush_mutex.lock().unwrap();
-        let _guard = self.flush_done.wait_while(guard, |_| {
-            self.last_flushed_epoch.load(AsyncOrdering::Acquire) < current_epoch
-        }).unwrap();
+        let _guard = self
+            .flush_done
+            .wait_while(guard, |_| {
+                self.last_flushed_epoch.load(AsyncOrdering::Acquire) < current_epoch
+            })
+            .unwrap();
     }
 
     /// Shutdown the flush manager
@@ -523,11 +531,7 @@ impl<H: Hasher> HOTTree<H> {
     /// );
     /// # let _ = tree;
     /// ```
-    pub fn with_mode(
-        db: Arc<dyn KeyValueDB>,
-        col: u32,
-        mode: HashingMode,
-    ) -> Self {
+    pub fn with_mode(db: Arc<dyn KeyValueDB>, col: u32, mode: HashingMode) -> Self {
         Self {
             mode,
             db,
@@ -537,7 +541,10 @@ impl<H: Hasher> HOTTree<H> {
                 // LRU cache capacity: 2GB memory budget
                 // Each internal node ~2KB → 2GB / 2KB ≈ 1M nodes
                 const NODE_CACHE_CAP: usize = 1_000_000;
-                RefCell::new(LruCache::with_hasher(NODE_CACHE_CAP, FxBuildHasher::default()))
+                RefCell::new(LruCache::with_hasher(
+                    NODE_CACHE_CAP,
+                    FxBuildHasher::default(),
+                ))
             },
             #[cfg(feature = "unbounded-cache")]
             node_cache: RefCell::new(FxHashMap::default()),
@@ -545,7 +552,10 @@ impl<H: Hasher> HOTTree<H> {
             leaf_cache: {
                 // Each leaf node ~256B → 2GB / 256B ≈ 8M leaves
                 const LEAF_CACHE_CAP: usize = 8_000_000;
-                RefCell::new(LruCache::with_hasher(LEAF_CACHE_CAP, FxBuildHasher::default()))
+                RefCell::new(LruCache::with_hasher(
+                    LEAF_CACHE_CAP,
+                    FxBuildHasher::default(),
+                ))
             },
             #[cfg(feature = "unbounded-cache")]
             leaf_cache: RefCell::new(FxHashMap::default()),
@@ -747,7 +757,7 @@ impl<H: Hasher> HOTTree<H> {
                 }],
             })
             .map_err(|e| StoreError::StorageError(e.to_string()))?;
-        cache_put!(self.node_cache, *id, Arc::new(node));  // Wrap in Arc and store in cache
+        cache_put!(self.node_cache, *id, Arc::new(node)); // Wrap in Arc and store in cache
         Ok(())
     }
 
@@ -767,7 +777,7 @@ impl<H: Hasher> HOTTree<H> {
                 }],
             })
             .map_err(|e| StoreError::StorageError(e.to_string()))?;
-        cache_put!(self.leaf_cache, *id, Arc::new(leaf));  // Wrap in Arc and store in cache
+        cache_put!(self.leaf_cache, *id, Arc::new(leaf)); // Wrap in Arc and store in cache
         Ok(())
     }
 
@@ -810,28 +820,40 @@ impl<H: Hasher> HOTTree<H> {
     /// Get pending internal node
     #[inline]
     pub fn get_pending_node(&self, tid: u64) -> Option<&PersistentHOTNode> {
-        debug_assert!((tid & LEAF_FLAG) == 0, "TempId has LEAF_FLAG, use get_pending_leaf");
+        debug_assert!(
+            (tid & LEAF_FLAG) == 0,
+            "TempId has LEAF_FLAG, use get_pending_leaf"
+        );
         self.pending_nodes.get(tid as usize)
     }
 
     /// Get pending internal node (mutable)
     #[inline]
     pub fn get_pending_node_mut(&mut self, tid: u64) -> Option<&mut PersistentHOTNode> {
-        debug_assert!((tid & LEAF_FLAG) == 0, "TempId has LEAF_FLAG, use get_pending_leaf_mut");
+        debug_assert!(
+            (tid & LEAF_FLAG) == 0,
+            "TempId has LEAF_FLAG, use get_pending_leaf_mut"
+        );
         self.pending_nodes.get_mut(tid as usize)
     }
 
     /// Get pending leaf
     #[inline]
     pub fn get_pending_leaf(&self, tid: u64) -> Option<&LeafData> {
-        debug_assert!((tid & LEAF_FLAG) != 0, "TempId lacks LEAF_FLAG, use get_pending_node");
+        debug_assert!(
+            (tid & LEAF_FLAG) != 0,
+            "TempId lacks LEAF_FLAG, use get_pending_node"
+        );
         self.pending_leaves.get((tid & !LEAF_FLAG) as usize)
     }
 
     /// Get pending leaf (mutable)
     #[inline]
     pub fn get_pending_leaf_mut(&mut self, tid: u64) -> Option<&mut LeafData> {
-        debug_assert!((tid & LEAF_FLAG) != 0, "TempId lacks LEAF_FLAG, use get_pending_node_mut");
+        debug_assert!(
+            (tid & LEAF_FLAG) != 0,
+            "TempId lacks LEAF_FLAG, use get_pending_node_mut"
+        );
         self.pending_leaves.get_mut((tid & !LEAF_FLAG) as usize)
     }
 

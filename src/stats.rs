@@ -275,7 +275,10 @@ impl NodeStats {
 
         // Height distribution
         println!("\n--- Height Distribution ---");
-        println!("{:>6} {:>10} {:>12} {:>10}", "Height", "Count", "TotalSize", "AvgSize");
+        println!(
+            "{:>6} {:>10} {:>12} {:>10}",
+            "Height", "Count", "TotalSize", "AvgSize"
+        );
         for (h, count, total_size) in self.height_distribution() {
             let avg = if count > 0 { total_size / count } else { 0 };
             println!("{:>6} {:>10} {:>12} {:>10}", h, count, total_size, avg);

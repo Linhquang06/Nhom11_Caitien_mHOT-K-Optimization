@@ -131,4 +131,3 @@ impl Hasher for Keccak256Hasher {
         output
     }
 }
-

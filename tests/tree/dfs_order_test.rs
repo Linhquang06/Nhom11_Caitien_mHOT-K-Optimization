@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use persistent_hot::hash::Blake3Hasher;
 use persistent_hot::node::{NodeId, NodeRef};
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
 
 /// Helper function: Create test tree (Deferred mode)
 fn create_test_tree() -> HOTTree<Blake3Hasher> {
@@ -89,7 +89,10 @@ fn test_dfs_order_simple_10_keys() {
     tree.commit_pending().unwrap();
 
     // DFS traversal
-    let root_id = tree.root_id.as_ref().expect("Root should exist after commit");
+    let root_id = tree
+        .root_id
+        .as_ref()
+        .expect("Root should exist after commit");
     let dfs_keys = dfs_collect_keys(&tree, root_id);
 
     // Print traversal results
@@ -202,7 +205,10 @@ fn test_dfs_order_mixed_patterns() {
     let dfs_keys = dfs_collect_keys(&tree, root_id);
 
     // Print traversal results
-    println!("\n=== DFS Traversal Results (Mixed patterns, {} keys) ===", dfs_keys.len());
+    println!(
+        "\n=== DFS Traversal Results (Mixed patterns, {} keys) ===",
+        dfs_keys.len()
+    );
     for (i, key) in dfs_keys.iter().enumerate() {
         println!("  [{}] {}", i, format_key(key));
     }
@@ -288,7 +294,8 @@ fn test_dfs_order_matches_sorted() {
 
     // Insert
     for (i, key) in keys.iter().enumerate() {
-        tree.insert(key, format!("random_{}", i).into_bytes()).unwrap();
+        tree.insert(key, format!("random_{}", i).into_bytes())
+            .unwrap();
     }
 
     // Commit
@@ -319,7 +326,8 @@ fn test_dfs_order_matches_sorted() {
     assert_eq!(dfs_keys.len(), sorted_keys.len(), "Should have same count");
     for i in 0..dfs_keys.len() {
         assert_eq!(
-            dfs_keys[i], sorted_keys[i],
+            dfs_keys[i],
+            sorted_keys[i],
             "Key at index {} should match: DFS={} vs Sorted={}",
             i,
             format_key(&dfs_keys[i]),

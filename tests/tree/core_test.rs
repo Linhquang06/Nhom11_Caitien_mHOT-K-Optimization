@@ -333,7 +333,10 @@ fn test_ensure_pending_different_real_nodes_get_different_temp_ids() {
     let tid2 = tree.ensure_pending(&child2_ref).unwrap();
 
     // Different Real nodes should be assigned different TempIds
-    assert_ne!(tid1, tid2, "Different Real nodes should be assigned different TempIds");
+    assert_ne!(
+        tid1, tid2,
+        "Different Real nodes should be assigned different TempIds"
+    );
 
     // pending should have 2 nodes
     assert_eq!(tree.pending_nodes.len(), 2);
@@ -507,7 +510,6 @@ fn test_propagate_deferred_modifies_in_place() {
     assert_ne!(pending_root.children[0], original_child_0);
 }
 
-
 /// Test: number of copies when multi-level paths are shared
 #[test]
 fn test_propagate_deferred_multilevel_shared_path() {
@@ -608,7 +610,11 @@ fn test_propagate_deferred_multilevel_shared_path() {
         .unwrap();
 
     // Verify: pending length unchanged (shared path, no additional copies)
-    assert_eq!(tree.pending_nodes.len(), 2, "Shared path should not cause additional copies");
+    assert_eq!(
+        tree.pending_nodes.len(),
+        2,
+        "Shared path should not cause additional copies"
+    );
 }
 
 // ============== group_pending_by_height tests ==============

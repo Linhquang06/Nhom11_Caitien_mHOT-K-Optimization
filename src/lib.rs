@@ -40,15 +40,15 @@ pub mod stats;
 pub use bits::{pdep32, pdep64, pext32, pext64};
 
 // key_distribution.rs exports
-pub use key_distribution::{KeyDistribution, generate_keys};
+pub use key_distribution::{generate_keys, KeyDistribution};
 
 // hash.rs exports
 pub use hash::{Blake3Hasher, HashOutput, Hasher, Keccak256Hasher};
 
 // node.rs exports
 pub use node::{
-    extract_bit, find_first_differing_bit, make_raw_id, BiNode, InsertInformation,
-    LeafData, NodeId, PersistentHOTNode, SearchResult, NODE_ID_SIZE,
+    extract_bit, find_first_differing_bit, make_raw_id, BiNode, InsertInformation, LeafData,
+    NodeId, PersistentHOTNode, SearchResult, NODE_ID_SIZE,
 };
 
 // simd.rs exports
@@ -58,14 +58,16 @@ pub use simd::{simd_find_insert_position, simd_search, simd_search_scalar};
 pub use store::{Result as StoreResult, StoreError};
 
 // tree.rs exports
-pub use tree::{HashingMode, HOTIterator, HOTTree, IterStackEntry, PathNodeInfo, StructureAnalysisResult};
 #[cfg(feature = "async-flush")]
 pub use tree::AsyncFlushManager;
+pub use tree::{
+    HOTIterator, HOTTree, HashingMode, IterStackEntry, PathNodeInfo, StructureAnalysisResult,
+};
 
 // proof.rs exports
-pub use proof::{HOTProof, NodeProofEntry};
 pub use proof::multi::{HOTMultiProof, MultiProofEntry, MultiProofNodeEntry};
 pub use proof::non_membership::HOTNonMembershipProof;
+pub use proof::{HOTProof, NodeProofEntry};
 
 // multiproof.rs exports
 pub use multiproof::CompactMultiproof;
@@ -91,9 +93,7 @@ mod authdb_impl {
         }
 
         fn set(&mut self, key: Vec<u8>, value: Vec<u8>) {
-            let key: [u8; 32] = key
-                .try_into()
-                .expect("key must be 32 bytes");
+            let key: [u8; 32] = key.try_into().expect("key must be 32 bytes");
             self.insert(&key, value).expect("insert failed");
         }
 
@@ -129,7 +129,8 @@ mod authdb_impl {
                 }
                 // Force final flush to ensure data persistence
                 // force_flush failure is a critical error, must panic
-                self.force_flush().expect("[AuthDB::flush_all] force_flush failed - data may be lost");
+                self.force_flush()
+                    .expect("[AuthDB::flush_all] force_flush failed - data may be lost");
             }
             #[cfg(not(feature = "async-flush"))]
             {

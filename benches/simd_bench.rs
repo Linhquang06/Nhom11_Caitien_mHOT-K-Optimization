@@ -1,8 +1,8 @@
 //! SIMD Search Performance Benchmark
 
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use persistent_hot::simd_search;
 use persistent_hot::simd_find_insert_position;
+use persistent_hot::simd_search;
 
 /// Generate test data: valid sparse partial keys array
 fn generate_sparse_keys(len: u8) -> [u32; 32] {
@@ -46,7 +46,9 @@ fn bench_simd_find_insert_position(c: &mut Criterion) {
             BenchmarkId::new("len", len),
             &(sparse_keys, sparse_key, len),
             |b, (keys, key, l)| {
-                b.iter(|| simd_find_insert_position(black_box(keys), black_box(*key), black_box(*l)))
+                b.iter(|| {
+                    simd_find_insert_position(black_box(keys), black_box(*key), black_box(*l))
+                })
             },
         );
     }

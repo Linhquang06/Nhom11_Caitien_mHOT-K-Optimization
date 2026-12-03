@@ -76,14 +76,13 @@ impl<H: Hasher> HOTTree<H> {
                     let version = node_id.version();
 
                     // Collect all sparse partial keys
-                    let sparse_partial_keys: Vec<u32> =
+                    let sparse_partial_keys: Vec<crate::config::PKey> =
                         node.sparse_partial_keys[..node.len()].to_vec();
 
                     // Generate intra-node Merkle proof siblings
                     let merkle_siblings = node.get_merkle_proof_siblings::<H>(child_index as u8);
 
-                    let child_leaf_counts: Vec<u32> =
-                        node.child_leaf_count[..node.len()].to_vec();
+                    let child_leaf_counts: Vec<u32> = node.child_leaf_count[..node.len()].to_vec();
 
                     path.push(NodeProofEntry {
                         child_index: child_index as u8,
@@ -192,7 +191,10 @@ mod tests {
         let root_id = tree.root_id().unwrap();
         let nonexistent_key = [0x22; 32];
 
-        let proof = tree.prove_non_membership(&nonexistent_key).unwrap().unwrap();
+        let proof = tree
+            .prove_non_membership(&nonexistent_key)
+            .unwrap()
+            .unwrap();
         assert!(proof.verify::<Blake3Hasher>(Some(&root_id)));
     }
 
@@ -232,7 +234,10 @@ mod tests {
         tree.commit(0).unwrap();
 
         let nonexistent_key = [0x22; 32];
-        let proof = tree.prove_non_membership(&nonexistent_key).unwrap().unwrap();
+        let proof = tree
+            .prove_non_membership(&nonexistent_key)
+            .unwrap()
+            .unwrap();
 
         // Using wrong root, verification should fail
         let fake_root = crate::node::NodeId::internal_with_height(0, 1, &[0u8; 32]);

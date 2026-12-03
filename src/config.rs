@@ -38,7 +38,10 @@ mod tests {
     #[test]
     fn k_and_widths_are_consistent() {
         assert!(K == 16 || K == 32 || K == 64);
-        assert!(PKEY_BITS as usize >= K - 1, "span K-1 phải vừa một partial key");
+        assert!(
+            PKEY_BITS as usize >= K - 1,
+            "span K-1 phải vừa một partial key"
+        );
         assert!(Mask::BITS as usize >= K, "mask phải đủ K bit");
     }
 

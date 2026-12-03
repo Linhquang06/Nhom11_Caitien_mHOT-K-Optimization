@@ -39,11 +39,7 @@ impl<H: Hasher> HOTTree<H> {
     /// # Constraints
     ///
     /// - Must call commit() before generating proof (Temp nodes not supported)
-    pub fn prove_range(
-        &self,
-        first: &[u8; 32],
-        last: &[u8; 32],
-    ) -> Result<Option<HOTRangeProof>> {
+    pub fn prove_range(&self, first: &[u8; 32], last: &[u8; 32]) -> Result<Option<HOTRangeProof>> {
         // Check if tree is empty
         if self.root_id.is_none() {
             return Ok(None);
@@ -184,7 +180,10 @@ mod tests {
 
         let proof = tree.prove_range(&first, &last).unwrap().unwrap();
         assert_eq!(proof.entries_proof.entries.len(), 1);
-        assert_eq!(proof.entries_proof.entries[0].key, key_with_first_byte(0x40));
+        assert_eq!(
+            proof.entries_proof.entries[0].key,
+            key_with_first_byte(0x40)
+        );
     }
 
     #[test]
@@ -192,8 +191,11 @@ mod tests {
         let mut tree = create_test_tree();
 
         for i in 1u8..=8 {
-            tree.insert(&key_with_first_byte(i * 16), format!("v{}", i * 16).into_bytes())
-                .unwrap();
+            tree.insert(
+                &key_with_first_byte(i * 16),
+                format!("v{}", i * 16).into_bytes(),
+            )
+            .unwrap();
         }
         tree.commit(0).unwrap();
 
@@ -319,8 +321,11 @@ mod tests {
         let mut tree = create_test_tree();
 
         for i in 1u8..=8 {
-            tree.insert(&key_with_first_byte(i * 16), format!("v{}", i * 16).into_bytes())
-                .unwrap();
+            tree.insert(
+                &key_with_first_byte(i * 16),
+                format!("v{}", i * 16).into_bytes(),
+            )
+            .unwrap();
         }
         tree.commit(0).unwrap();
 
@@ -380,8 +385,11 @@ mod tests {
         let mut tree = create_test_tree();
 
         for i in 1u8..=8 {
-            tree.insert(&key_with_first_byte(i * 16), format!("v{}", i * 16).into_bytes())
-                .unwrap();
+            tree.insert(
+                &key_with_first_byte(i * 16),
+                format!("v{}", i * 16).into_bytes(),
+            )
+            .unwrap();
         }
         tree.commit(0).unwrap();
 
@@ -482,8 +490,11 @@ mod tests {
 
         // Insert 10 elements
         for i in 1u8..=10 {
-            tree.insert(&key_with_first_byte(i * 10), format!("v{}", i * 10).into_bytes())
-                .unwrap();
+            tree.insert(
+                &key_with_first_byte(i * 10),
+                format!("v{}", i * 10).into_bytes(),
+            )
+            .unwrap();
         }
         tree.commit(0).unwrap();
 
@@ -560,7 +571,8 @@ mod tests {
         for i in 0u8..16 {
             let mut key = [0u8; 32];
             key[1] = i; // Distinguish in the second byte
-            tree.insert(&key, format!("v00_{}", i).into_bytes()).unwrap();
+            tree.insert(&key, format!("v00_{}", i).into_bytes())
+                .unwrap();
         }
 
         // 2. Then insert 1 key, first byte = 0x80
@@ -598,8 +610,10 @@ mod tests {
     fn test_range_proof_verify_e2e_empty_range() {
         let mut tree = create_test_tree();
 
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         let root_id = tree.root_id().unwrap();
@@ -626,8 +640,11 @@ mod tests {
         let mut tree = create_test_tree();
 
         for i in 1u8..=8 {
-            tree.insert(&key_with_first_byte(i * 16), format!("v{}", i * 16).into_bytes())
-                .unwrap();
+            tree.insert(
+                &key_with_first_byte(i * 16),
+                format!("v{}", i * 16).into_bytes(),
+            )
+            .unwrap();
         }
         tree.commit(0).unwrap();
 

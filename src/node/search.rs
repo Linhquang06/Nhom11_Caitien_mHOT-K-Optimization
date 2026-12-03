@@ -3,6 +3,7 @@
 use super::core::PersistentHOTNode;
 use super::types::SearchResult;
 use crate::bits::pext64;
+use crate::config::PKey;
 use crate::simd::simd_search;
 
 impl PersistentHOTNode {
@@ -14,8 +15,8 @@ impl PersistentHOTNode {
     ///
     /// Uses 4 PEXT operations, processing 64 bits each time
     #[inline]
-    pub fn extract_dense_partial_key(&self, key: &[u8; 32]) -> u32 {
-        let mut dense_key = 0u32;
+    pub fn extract_dense_partial_key(&self, key: &[u8; 32]) -> PKey {
+        let mut dense_key: PKey = 0;
         let mut bit_offset = 0u32;
 
         for (i, &mask) in self.extraction_masks.iter().enumerate() {
@@ -32,7 +33,7 @@ impl PersistentHOTNode {
             let bits_count = mask.count_ones();
 
             // Merge into dense_key
-            dense_key |= (extracted as u32) << bit_offset;
+            dense_key |= (extracted as PKey) << bit_offset;
             bit_offset += bits_count;
         }
 
@@ -59,9 +60,12 @@ impl PersistentHOTNode {
     ///
     /// Directly passes `used_entries_mask` to SIMD search (single source of truth).
     #[inline]
-    pub fn search_with_dense_key(&self, dense_key: u32) -> SearchResult {
+    pub fn search_with_dense_key(&self, dense_key: PKey) -> SearchResult {
         if self.used_entries_mask == 0 {
-            return SearchResult { index: 0, dense_key };
+            return SearchResult {
+                index: 0,
+                dense_key,
+            };
         }
         let index = simd_search(&self.sparse_partial_keys, dense_key, self.used_entries_mask);
         SearchResult { index, dense_key }

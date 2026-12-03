@@ -313,12 +313,7 @@ impl<H: Hasher> HOTTree<H> {
                 continue;
             }
 
-            self.process_node_layer(
-                layer_nodes,
-                ctx,
-                &mut node_cache_batch,
-                parallel_threshold,
-            );
+            self.process_node_layer(layer_nodes, ctx, &mut node_cache_batch, parallel_threshold);
         }
 
         // Batch write node cache
@@ -518,7 +513,12 @@ impl<H: Hasher> HOTTree<H> {
             return Vec::new();
         }
 
-        let max_height = self.pending_nodes.values().map(|n| n.height).max().unwrap_or(0);
+        let max_height = self
+            .pending_nodes
+            .values()
+            .map(|n| n.height)
+            .max()
+            .unwrap_or(0);
         let mut layers: Vec<Vec<u64>> = vec![Vec::new(); (max_height + 1) as usize];
 
         for (index, node) in self.pending_nodes.iter() {
@@ -836,7 +836,11 @@ impl<H: Hasher> HOTTree<H> {
     pub fn wait_all_flushes(&self) -> Result<()> {
         if let Some(ref manager) = self.async_flush_manager {
             // Use current version as wait target
-            let current_epoch = if self.version > 0 { self.version - 1 } else { 0 };
+            let current_epoch = if self.version > 0 {
+                self.version - 1
+            } else {
+                0
+            };
             manager.wait_all_flushes(current_epoch);
             Ok(())
         } else {

@@ -2,9 +2,9 @@
 //!
 //! Verifies that CommitCachePolicy controls cache update behavior during commit
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{CommitCachePolicy, HashingMode, HOTTree};
+use persistent_hot::tree::{CommitCachePolicy, HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[test]
 fn commit_cache_policy_none_skips_cache_updates() {

@@ -248,7 +248,7 @@ mod tests {
     /// Create test NodeProofEntry
     fn make_test_entry(
         extraction_masks: [u64; 4],
-        sparse_partial_keys: Vec<u32>,
+        sparse_partial_keys: Vec<crate::config::PKey>,
         child_leaf_counts: Vec<u32>,
         child_index: u8,
     ) -> NodeProofEntry {
@@ -342,16 +342,16 @@ mod tests {
         let masks0_2bit = [(1u64 << 63) | (1u64 << 62), 0, 0, 0];
         let sparse_keys0 = vec![0b00, 0b01, 0b10, 0b11]; // 4 children
         let leaf_counts0 = vec![10, 20, 15, 5]; // total 50 leaves
-        // dense_key = 1 → child_idx = 1
-        // left sibling leaf_count = 10
+                                                // dense_key = 1 → child_idx = 1
+                                                // left sibling leaf_count = 10
 
         let entry0 = make_test_entry(masks0_2bit, sparse_keys0, leaf_counts0, 1);
 
         // Layer 1: 1-bit span (bit 2)
         let masks1 = [1u64 << 61, 0, 0, 0]; // bit 2 is bit 61 of u64
-        // key[0] = 0b0100_0000, bit 2 (u64 bit 61) = 0
-        // dense_key = 0 → child_idx = 0
-        // no left siblings
+                                            // key[0] = 0b0100_0000, bit 2 (u64 bit 61) = 0
+                                            // dense_key = 0 → child_idx = 0
+                                            // no left siblings
 
         let sparse_keys1 = vec![0, 1];
         let leaf_counts1 = vec![8, 12]; // total 20 leaves
@@ -894,7 +894,7 @@ mod tests {
             search_leaf_version: 1,
             adjustment: None,
             result: Some(ResultLeaf {
-                key: key1,     // lower_bound result is key1
+                key: key1, // lower_bound result is key1
                 value: vec![1],
                 version: 1,
             }),

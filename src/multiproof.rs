@@ -49,14 +49,17 @@ impl CompactMultiproof {
         // Sort and deduplicate
         let sorted_indices: BTreeSet<usize> = indices.iter().copied().collect();
 
-        debug_assert!(leaves.len() <= 32, "HOT node fanout exceeds 32");
+        debug_assert!(
+            leaves.len() <= crate::config::K,
+            "HOT node fanout exceeds configured K"
+        );
 
         let padded_len = leaves.len().next_power_of_two();
         let depth = padded_len.trailing_zeros() as usize;
 
-        // Pad leaves (fixed-size stack buffer)
-        let mut buf_a = [[0u8; 32]; 32];
-        let mut buf_b = [[0u8; 32]; 32];
+        // Pad leaves using buffers sized for the configured fanout.
+        let mut buf_a = vec![[0u8; 32]; padded_len];
+        let mut buf_b = vec![[0u8; 32]; padded_len];
         buf_a[..leaves.len()].copy_from_slice(leaves);
         for i in leaves.len()..padded_len {
             buf_a[i] = PersistentHOTNode::ZERO_HASH;
@@ -173,8 +176,14 @@ impl CompactMultiproof {
                 let left_idx = parent_idx * 2;
                 let right_idx = parent_idx * 2 + 1;
 
-                let left = known.get(&left_idx).copied().unwrap_or(PersistentHOTNode::ZERO_HASH);
-                let right = known.get(&right_idx).copied().unwrap_or(PersistentHOTNode::ZERO_HASH);
+                let left = known
+                    .get(&left_idx)
+                    .copied()
+                    .unwrap_or(PersistentHOTNode::ZERO_HASH);
+                let right = known
+                    .get(&right_idx)
+                    .copied()
+                    .unwrap_or(PersistentHOTNode::ZERO_HASH);
 
                 let mut combined = [0u8; 64];
                 combined[..32].copy_from_slice(&left);
@@ -294,7 +303,12 @@ mod tests {
                 let proof = CompactMultiproof::generate::<Blake3Hasher>(&leaves, &indices);
                 let leaf_hashes: Vec<[u8; 32]> = indices.iter().map(|&i| leaves[i]).collect();
                 let root = proof.verify::<Blake3Hasher>(&leaf_hashes);
-                assert_eq!(root.unwrap(), expected_root, "Multiple leaves in tree of size {}", len);
+                assert_eq!(
+                    root.unwrap(),
+                    expected_root,
+                    "Multiple leaves in tree of size {}",
+                    len
+                );
             }
         }
     }

@@ -31,12 +31,9 @@ impl<H: Hasher> HOTTree<H> {
             if bi_node.height == parent_node.height {
                 // Parent Pull Up
                 if parent_node.is_full() {
-                    let (d, l, r) =
-                        parent_node.split_with_binode(child_index, bi_node);
-                    let (l_id, l_height) =
-                        self.materialize_split_child_with_height(l)?;
-                    let (r_id, r_height) =
-                        self.materialize_split_child_with_height(r)?;
+                    let (d, l, r) = parent_node.split_with_binode(child_index, bi_node);
+                    let (l_id, l_height) = self.materialize_split_child_with_height(l)?;
+                    let (r_id, r_height) = self.materialize_split_child_with_height(r)?;
 
                     // Immediate mode: leaf_count set to 0 (toy implementation)
                     *bi_node = BiNode {
@@ -57,7 +54,7 @@ impl<H: Hasher> HOTTree<H> {
                 // Intermediate Node Creation
                 let intermediate = bi_node.to_two_entry_node();
                 let intermediate_id = intermediate.compute_node_id::<H>(self.version);
-                let intermediate_height = intermediate.height;  // Extract height first
+                let intermediate_height = intermediate.height; // Extract height first
                 self.put_node(&intermediate_id, intermediate)?;
 
                 parent_node.children[child_index] = NodeRef::Real(intermediate_id);

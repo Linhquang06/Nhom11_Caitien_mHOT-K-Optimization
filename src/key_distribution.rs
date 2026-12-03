@@ -3,8 +3,8 @@
 //! Provides common key generation utilities for Nurgle analysis experiments.
 //! Used by both HOT and MPT analysis tools.
 
-use rand::{Rng, SeedableRng};
 use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
 
 /// Key distribution type
 #[derive(Debug, Clone, Copy)]
@@ -74,16 +74,18 @@ pub fn generate_keys(count: usize, dist: &KeyDistribution, seed: u64) -> Vec<[u8
                 keys.push(rng.gen());
             }
         }
-        KeyDistribution::PrefixHot { prefix_len, prefix_count, hot_prob } => {
+        KeyDistribution::PrefixHot {
+            prefix_len,
+            prefix_count,
+            hot_prob,
+        } => {
             let prefix_len = *prefix_len;
             let prefix_count = *prefix_count;
             let hot_prob = *hot_prob;
 
             // Pre-generate hot prefixes
             let mut prefix_rng = StdRng::seed_from_u64(seed + 1000);
-            let hot_prefixes: Vec<[u8; 32]> = (0..prefix_count)
-                .map(|_| prefix_rng.gen())
-                .collect();
+            let hot_prefixes: Vec<[u8; 32]> = (0..prefix_count).map(|_| prefix_rng.gen()).collect();
 
             for _ in 0..count {
                 let key: [u8; 32] = if rng.gen::<f64>() < hot_prob {
@@ -99,7 +101,8 @@ pub fn generate_keys(count: usize, dist: &KeyDistribution, seed: u64) -> Vec<[u8
                     if prefix_len % 8 != 0 {
                         let mask = 0xFF << (8 - prefix_len % 8);
                         let random_bits: u8 = rng.gen();
-                        key[prefix_bytes - 1] = (key[prefix_bytes - 1] & mask) | (random_bits & !mask);
+                        key[prefix_bytes - 1] =
+                            (key[prefix_bytes - 1] & mask) | (random_bits & !mask);
                     }
                     key
                 } else {

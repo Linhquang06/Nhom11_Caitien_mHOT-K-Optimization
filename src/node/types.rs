@@ -462,7 +462,7 @@ pub struct SearchResult {
     /// Matched index (last partial key match)
     pub index: usize,
     /// Searched dense partial key (avoid redundant calculation)
-    pub dense_key: u32,
+    pub dense_key: crate::config::PKey,
 }
 
 // ============================================================================
@@ -488,14 +488,18 @@ impl LeafData {
 
     /// Compute NodeId (returns NodeId::Leaf)
     pub fn compute_node_id<H: Hasher>(&self, version: u64) -> NodeId {
-        let bytes = self.to_bytes().expect("LeafData serialization should never fail");
+        let bytes = self
+            .to_bytes()
+            .expect("LeafData serialization should never fail");
         let hash = H::hash(&bytes);
         NodeId::leaf(version, &hash)
     }
 
     /// Compute NodeId and return serialized bytes (avoid double serialization)
     pub fn compute_node_id_with_bytes<H: Hasher>(&self, version: u64) -> (NodeId, Vec<u8>) {
-        let bytes = self.to_bytes().expect("LeafData serialization should never fail");
+        let bytes = self
+            .to_bytes()
+            .expect("LeafData serialization should never fail");
         let hash = H::hash(&bytes);
         (NodeId::leaf(version, &hash), bytes)
     }
@@ -530,7 +534,7 @@ impl LeafData {
 #[derive(Debug, Clone)]
 pub struct InsertInformation {
     /// Partial key of prefix bits shared by all entries in affected subtree
-    pub subtree_prefix_partial_key: u32,
+    pub subtree_prefix_partial_key: crate::config::PKey,
     /// Index of first entry in affected subtree
     pub first_index_in_affected_subtree: usize,
     /// Total number of entries in affected subtree
@@ -540,7 +544,7 @@ pub struct InsertInformation {
     /// New key's value at discriminative bit
     pub new_bit_value: bool,
     /// Bitmask of affected subtree (bit i = 1 means entry i belongs to affected subtree)
-    pub affected_subtree_mask: u32,
+    pub affected_subtree_mask: crate::config::Mask,
 }
 
 impl InsertInformation {
@@ -744,7 +748,12 @@ mod tests {
         for h in [1u8, 5, 10, 20, 100, 255] {
             let node = NodeId::internal_with_height(42, h, &content_hash);
             assert_eq!(node.height(), h, "height {} should be preserved", h);
-            assert_eq!(node.version(), 42, "version should be preserved for height {}", h);
+            assert_eq!(
+                node.version(),
+                42,
+                "version should be preserved for height {}",
+                h
+            );
             assert!(node.is_internal());
         }
 

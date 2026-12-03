@@ -321,11 +321,12 @@ impl HOTLowerBoundProof {
         };
 
         // Routing verification: check if result.key routing matches child_index
-        let verify_routing = |masks: &[u64; 4], sparse_keys: &[u32], expected_idx: u8| -> bool {
-            let dense_key = compute_dense_key(&result_key, masks);
-            let matched_idx = search_in_sparse_keys(dense_key, sparse_keys);
-            matched_idx == expected_idx as usize
-        };
+        let verify_routing =
+            |masks: &[u64; 4], sparse_keys: &[crate::config::PKey], expected_idx: u8| -> bool {
+                let dense_key = compute_dense_key(&result_key, masks);
+                let matched_idx = search_in_sparse_keys(dense_key, sparse_keys);
+                matched_idx == expected_idx as usize
+            };
 
         // Rebuild adjustment path from result leaf upward
         let mut child_hash = result_hash;
@@ -569,11 +570,12 @@ impl HOTUpperBoundProof {
         };
 
         // Routing verification closure
-        let verify_routing = |masks: &[u64; 4], sparse_keys: &[u32], expected_idx: u8| -> bool {
-            let dense_key = compute_dense_key(&successor_key, masks);
-            let matched_idx = search_in_sparse_keys(dense_key, sparse_keys);
-            matched_idx == expected_idx as usize
-        };
+        let verify_routing =
+            |masks: &[u64; 4], sparse_keys: &[crate::config::PKey], expected_idx: u8| -> bool {
+                let dense_key = compute_dense_key(&successor_key, masks);
+                let matched_idx = search_in_sparse_keys(dense_key, sparse_keys);
+                matched_idx == expected_idx as usize
+            };
 
         // Rebuild path from successor leaf upward
         let mut child_hash = successor_hash;

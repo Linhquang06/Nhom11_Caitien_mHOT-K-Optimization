@@ -10,7 +10,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
 
 /// Test configuration
 const PENDING_COUNTS: &[usize] = &[100, 300, 500, 1000, 5000, 10000, 20000];

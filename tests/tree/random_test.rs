@@ -2,9 +2,9 @@
 //!
 //! Corresponds to random insert tests in C++ HOTSingleThreadedTest.cpp
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -142,7 +142,8 @@ fn test_mixed_random_sequential() {
     // Alternating insert
     for i in 0..500 {
         tree.insert(&random_keys[i], b"random".to_vec()).unwrap();
-        tree.insert(&sequential_keys[i], b"sequential".to_vec()).unwrap();
+        tree.insert(&sequential_keys[i], b"sequential".to_vec())
+            .unwrap();
     }
 
     // Verify
@@ -193,9 +194,21 @@ fn test_span_distribution_analysis() {
 
         println!();
         println!("Summary:");
-        println!("  span 1-8  (u8,  1x AVX2): {:>6} ({:>5.1}%)", span_1_8, (span_1_8 as f64 / total as f64) * 100.0);
-        println!("  span 9-16 (u16, 2x AVX2): {:>6} ({:>5.1}%)", span_9_16, (span_9_16 as f64 / total as f64) * 100.0);
-        println!("  span 17-31(u32, 4x AVX2): {:>6} ({:>5.1}%)", span_17_31, (span_17_31 as f64 / total as f64) * 100.0);
+        println!(
+            "  span 1-8  (u8,  1x AVX2): {:>6} ({:>5.1}%)",
+            span_1_8,
+            (span_1_8 as f64 / total as f64) * 100.0
+        );
+        println!(
+            "  span 9-16 (u16, 2x AVX2): {:>6} ({:>5.1}%)",
+            span_9_16,
+            (span_9_16 as f64 / total as f64) * 100.0
+        );
+        println!(
+            "  span 17-31(u32, 4x AVX2): {:>6} ({:>5.1}%)",
+            span_17_31,
+            (span_17_31 as f64 / total as f64) * 100.0
+        );
         println!("==========================================");
     }
 }

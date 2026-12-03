@@ -195,7 +195,11 @@ impl<H: Hasher> HOTTree<H> {
             NodeRef::Real(_) => {
                 // Real node: create new Temp node and propagate upward
                 let new_tid = self.alloc_node(node);
-                self.propagate_pointer_updates_deferred(stack, NodeRef::Temp(new_tid), leaf_count_delta)
+                self.propagate_pointer_updates_deferred(
+                    stack,
+                    NodeRef::Temp(new_tid),
+                    leaf_count_delta,
+                )
             }
         }
     }
@@ -230,15 +234,21 @@ mod tests {
     fn materialize_two_entry_node_sets_first_disc_bit() {
         use crate::hash::Blake3Hasher;
         use crate::node::{LeafData, NodeRef, SplitChild};
-        use crate::tree::core::{HashingMode, HOTTree};
+        use crate::tree::core::{HOTTree, HashingMode};
         use kvdb_memorydb::create;
         use std::sync::Arc;
 
         let db = Arc::new(create(1));
         let mut tree = HOTTree::<Blake3Hasher>::with_mode(db, 0, HashingMode::Deferred);
 
-        let left_ref = NodeRef::Temp(tree.alloc_leaf(LeafData { key: [0u8; 32], value: vec![] }));
-        let right_ref = NodeRef::Temp(tree.alloc_leaf(LeafData { key: [1u8; 32], value: vec![] }));
+        let left_ref = NodeRef::Temp(tree.alloc_leaf(LeafData {
+            key: [0u8; 32],
+            value: vec![],
+        }));
+        let right_ref = NodeRef::Temp(tree.alloc_leaf(LeafData {
+            key: [1u8; 32],
+            value: vec![],
+        }));
         let disc_bit = 7u16;
 
         let (node_ref, _height) = tree

@@ -2,10 +2,10 @@
 //!
 //! Tests for various edge cases and exceptional scenarios
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
 use persistent_hot::node::NodeRef;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -260,11 +260,8 @@ fn test_prefix_variants() {
         for i in 0..suffix_len {
             key[16 + i] = ((suffix_len + i) * 17) as u8;
         }
-        tree.insert(
-            &key,
-            format!("suffix_len_{}", suffix_len).into_bytes(),
-        )
-        .unwrap();
+        tree.insert(&key, format!("suffix_len_{}", suffix_len).into_bytes())
+            .unwrap();
     }
 
     // Verify
@@ -292,12 +289,13 @@ fn test_prefix_variants() {
 fn test_single_entry_internal_child_insert_stays_in_child_partition() {
     let mut tree = create_test_tree();
 
-    // Step 1: Insert 33 keys with bit0=0 (trigger overflow, create internal structure)
-    // These keys vary in byte[1] and byte[2] to ensure multiple overflows
-    for i in 0..33u8 {
+    // Step 1: Insert K+1 keys with bit0=0 to create an internal structure.
+    // Scale the test data with the configured node fanout.
+    let initial_key_count = (persistent_hot::config::K + 1) as u8;
+    for i in 0..initial_key_count {
         let mut key = [0x00u8; 32];
-        key[1] = i % 8;        // byte[1] variation
-        key[2] = i / 8;        // byte[2] variation
+        key[1] = i % 8; // byte[1] variation
+        key[2] = i / 8; // byte[2] variation
         tree.insert(&key, vec![i]).unwrap();
     }
 
@@ -338,28 +336,29 @@ fn test_single_entry_internal_child_insert_stays_in_child_partition() {
     // If child is not internal node, skip test (scenario not successfully set up)
     if !is_internal {
         // Try alternative setup: directly return test pass (scenario depends on specific implementation)
-        println!(
-            "Note: Child is leaf, not internal node. Test scenario may need adjustment."
-        );
+        println!("Note: Child is leaf, not internal node. Test scenario may need adjustment.");
         return;
     }
 
     // Ensure child is not full (has space for insert)
     assert!(
-        child_a_len_before < 32,
+        child_a_len_before < persistent_hot::config::K,
         "child should not be full for this test"
     );
 
     // Step 3: Insert new key (bit0=0, differs from existing keys at deeper bits)
     let mut key_new = [0x00u8; 32];
-    key_new[1] = 7;  // Use unused combination
-    key_new[2] = 5;
+    key_new[1] = 7; // Use unused combination
+    key_new[2] = initial_key_count / 8 + 1; // Keep it outside the inserted key range
     tree.insert(&key_new, b"new".to_vec()).unwrap();
 
     // Verify all keys can be found
     assert!(tree.lookup(&key_b).unwrap().is_some(), "key_b not found");
-    assert!(tree.lookup(&key_new).unwrap().is_some(), "key_new not found");
-    for i in 0..33u8 {
+    assert!(
+        tree.lookup(&key_new).unwrap().is_some(),
+        "key_new not found"
+    );
+    for i in 0..initial_key_count {
         let mut key = [0x00u8; 32];
         key[1] = i % 8;
         key[2] = i / 8;

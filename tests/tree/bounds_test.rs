@@ -2,9 +2,9 @@
 //!
 //! Corresponds to boundary tests in C++ HOTSingleThreadedTest.cpp
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[path = "../common/mod.rs"]
 mod common;

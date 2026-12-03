@@ -131,10 +131,7 @@ fn bench_hash<H: Hasher + Sync>(data_size: usize, count: usize) -> (u128, u128) 
     let mut seq_times = Vec::with_capacity(ITERATIONS);
     for _ in 0..ITERATIONS {
         let start = Instant::now();
-        let _results: Vec<_> = data_blocks
-            .iter()
-            .map(|data| H::hash(data))
-            .collect();
+        let _results: Vec<_> = data_blocks.iter().map(|data| H::hash(data)).collect();
         seq_times.push(start.elapsed());
     }
     let seq_avg = seq_times.iter().map(|d| d.as_micros()).sum::<u128>() / ITERATIONS as u128;
@@ -145,10 +142,7 @@ fn bench_hash<H: Hasher + Sync>(data_size: usize, count: usize) -> (u128, u128) 
         let mut par_times = Vec::with_capacity(ITERATIONS);
         for _ in 0..ITERATIONS {
             let start = Instant::now();
-            let _results: Vec<_> = data_blocks
-                .par_iter()
-                .map(|data| H::hash(data))
-                .collect();
+            let _results: Vec<_> = data_blocks.par_iter().map(|data| H::hash(data)).collect();
             par_times.push(start.elapsed());
         }
         par_times.iter().map(|d| d.as_micros()).sum::<u128>() / ITERATIONS as u128

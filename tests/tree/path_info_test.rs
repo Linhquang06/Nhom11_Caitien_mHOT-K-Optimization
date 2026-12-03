@@ -2,9 +2,9 @@
 //!
 //! Tests for collect_leaf_path_info and get_leaf_path_info methods
 
-use std::sync::Arc;
 use persistent_hot::hash::Blake3Hasher;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
+use std::sync::Arc;
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -32,8 +32,12 @@ fn test_single_leaf_path_info() {
     // Depth may be 0 (root is leaf) or 1 (root is internal node containing leaf)
     assert!(info.depth <= 1, "Single leaf should have depth 0 or 1");
     // PathMask size should be small
-    eprintln!("Single leaf: depth={}, path_mask_size={}, max_d_path={}",
-        info.depth, info.path_mask_size(), info.max_d_path);
+    eprintln!(
+        "Single leaf: depth={}, path_mask_size={}, max_d_path={}",
+        info.depth,
+        info.path_mask_size(),
+        info.max_d_path
+    );
 }
 
 /// Test: path info for multiple leaves
@@ -50,11 +54,12 @@ fn test_multiple_leaves_path_info() {
     assert_eq!(infos.len(), 100);
 
     // Verify all keys are collected
-    let collected_keys: std::collections::HashSet<_> = infos.iter()
-        .map(|info| info.key)
-        .collect();
+    let collected_keys: std::collections::HashSet<_> = infos.iter().map(|info| info.key).collect();
     for key in &keys {
-        assert!(collected_keys.contains(key), "Key should be in collected infos");
+        assert!(
+            collected_keys.contains(key),
+            "Key should be in collected infos"
+        );
     }
 
     // Verify PathMask size is reasonable
@@ -78,11 +83,14 @@ fn test_get_vs_collect_consistency() {
 
     // Query each key individually, verify consistency
     for key in &keys {
-        let single_info = tree.get_leaf_path_info(key).unwrap()
+        let single_info = tree
+            .get_leaf_path_info(key)
+            .unwrap()
             .expect("Key should exist");
 
         // Find corresponding item in collect results
-        let collected = all_infos.iter()
+        let collected = all_infos
+            .iter()
             .find(|info| &info.key == key)
             .expect("Key should be in collected infos");
 
@@ -113,9 +121,16 @@ fn test_large_tree_path_info_stats() {
 
     eprintln!("\n=== Path Info Stats (1000 keys) ===");
     eprintln!("Total PathMask bits: {}", total_path_mask_bits);
-    eprintln!("Avg PathMask size: {:.2}", total_path_mask_bits as f64 / 1000.0);
+    eprintln!(
+        "Avg PathMask size: {:.2}",
+        total_path_mask_bits as f64 / 1000.0
+    );
     eprintln!("Max max_d_path: {}", max_d_path);
-    eprintln!("Leaves in depth>1: {} ({:.2}%)", depth_gt_1_count, depth_gt_1_count as f64 / 10.0);
+    eprintln!(
+        "Leaves in depth>1: {} ({:.2}%)",
+        depth_gt_1_count,
+        depth_gt_1_count as f64 / 10.0
+    );
 
     // Print complete statistics summary
     tree.print_leaf_path_info_summary().unwrap();

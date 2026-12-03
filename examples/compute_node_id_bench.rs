@@ -36,12 +36,16 @@ fn main() {
 /// Breakdown measurement: Serialization vs Hashing
 fn bench_breakdown() {
     // Create nodes of different sizes
-    let small_node = create_node(2);   // 2 children
+    let small_node = create_node(2); // 2 children
     let medium_node = create_node(16); // 16 children
-    let large_node = create_node(32);  // 32 children (full node)
+    let large_node = create_node(32); // 32 children (full node)
 
-    println!("| Node Size | Serialize | Blake3 | Keccak | Total(B3) | Total(K) | Serialize Ratio(B3) |");
-    println!("|-----------|-----------|--------|--------|-----------|----------|---------------------|");
+    println!(
+        "| Node Size | Serialize | Blake3 | Keccak | Total(B3) | Total(K) | Serialize Ratio(B3) |"
+    );
+    println!(
+        "|-----------|-----------|--------|--------|-----------|----------|---------------------|"
+    );
 
     for (name, node) in [
         ("2 children", &small_node),
@@ -108,7 +112,10 @@ fn bench_compute_node_id() {
         let nodes = create_nodes(count);
         let (seq, par) = bench_compute::<Blake3Hasher>(&nodes);
         let speedup = seq as f64 / par as f64;
-        println!("| {:>6} | {:>6} us | {:>6} us | {:>5.2}x |", count, seq, par, speedup);
+        println!(
+            "| {:>6} | {:>6} us | {:>6} us | {:>5.2}x |",
+            count, seq, par, speedup
+        );
     }
 
     println!("\n### Keccak256\n");
@@ -119,7 +126,10 @@ fn bench_compute_node_id() {
         let nodes = create_nodes(count);
         let (seq, par) = bench_compute::<Keccak256Hasher>(&nodes);
         let speedup = seq as f64 / par as f64;
-        println!("| {:>6} | {:>6} us | {:>6} us | {:>5.2}x |", count, seq, par, speedup);
+        println!(
+            "| {:>6} | {:>6} us | {:>6} us | {:>5.2}x |",
+            count, seq, par, speedup
+        );
     }
 }
 
@@ -156,7 +166,7 @@ fn create_node(num_children: usize) -> PersistentHOTNode {
 
     for i in 0..num_children {
         let child_id = NodeId::internal(0, &[(i as u8); 32]);
-        node.push_entry(i as u32, NodeRef::Real(child_id));
+        node.push_entry(i as persistent_hot::config::PKey, NodeRef::Real(child_id));
     }
     node
 }
@@ -185,7 +195,7 @@ fn create_nodes_with_temp_children(count: usize) -> Vec<PersistentHOTNode> {
                     let child_id = NodeId::internal(0, &[(j as u8); 32]);
                     NodeRef::Real(child_id)
                 };
-                node.push_entry(j as u32, child_ref);
+                node.push_entry(j as persistent_hot::config::PKey, child_ref);
             }
             node
         })
@@ -218,7 +228,10 @@ fn bench_compute<H: Hasher + Sync>(nodes: &[PersistentHOTNode]) -> (u128, u128) 
         let mut par_times = Vec::with_capacity(ITERATIONS);
         for _ in 0..ITERATIONS {
             let start = Instant::now();
-            let _: Vec<_> = nodes.par_iter().map(|n| n.compute_node_id::<H>(0)).collect();
+            let _: Vec<_> = nodes
+                .par_iter()
+                .map(|n| n.compute_node_id::<H>(0))
+                .collect();
             par_times.push(start.elapsed());
         }
         par_times.iter().map(|d| d.as_micros()).sum::<u128>() / ITERATIONS as u128

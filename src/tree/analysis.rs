@@ -88,14 +88,14 @@ pub struct LeafPathInfo {
 /// H=2 attack target analysis result
 #[derive(Debug, Clone)]
 struct H2Target {
-    ancestor_full_count: usize,  // Number of full nodes in ancestor chain
-    h2_entries: usize,           // h=2's own entries
-    h2_slack: usize,             // How many more entries h=2 needs to be full
-    h2_gap_size: usize,          // h=2 gap size (last_disc - parent_max_d_path)
-    best_h1_first_disc: u16,     // Maximum first_disc_bit among h=1 children
+    ancestor_full_count: usize,    // Number of full nodes in ancestor chain
+    h2_entries: usize,             // h=2's own entries
+    h2_slack: usize,               // How many more entries h=2 needs to be full
+    h2_gap_size: usize,            // h=2 gap size (last_disc - parent_max_d_path)
+    best_h1_first_disc: u16,       // Maximum first_disc_bit among h=1 children
     best_h1_can_consecutive: bool, // Whether this h=1 can form consecutive disc bits
-    best_h1_entries: usize,      // Current entries of this h=1
-    best_h1_pmdp: u16,           // parent_max_d_path of this h=1
+    best_h1_entries: usize,        // Current entries of this h=1
+    best_h1_pmdp: u16,             // parent_max_d_path of this h=1
 }
 
 /// Node Pull Up availability analysis result
@@ -194,7 +194,9 @@ impl<H: Hasher> HOTTree<H> {
                     depth_counts[depth as usize] += 1;
                 }
                 NodeRef::Real(node_id) => {
-                    let node = self.get_node(node_id)?.ok_or_else(|| StoreError::NotFound)?;
+                    let node = self
+                        .get_node(node_id)?
+                        .ok_or_else(|| StoreError::NotFound)?;
                     // Only traverse valid children (fix: previously traversing all 32 slots caused INVALID_TEMP_ID to be misidentified as leaf)
                     for i in 0..node.len() {
                         queue.push_back((node.children[i], depth + 1));
@@ -243,9 +245,7 @@ impl<H: Hasher> HOTTree<H> {
         loop {
             match &current_ref {
                 NodeRef::Real(id) if id.is_leaf() => {
-                    let leaf = self
-                        .get_leaf(id)?
-                        .ok_or_else(|| StoreError::NotFound)?;
+                    let leaf = self.get_leaf(id)?.ok_or_else(|| StoreError::NotFound)?;
                     if &leaf.key == key {
                         return Ok(Some(path_info));
                     } else {
@@ -253,7 +253,9 @@ impl<H: Hasher> HOTTree<H> {
                     }
                 }
                 NodeRef::Real(node_id) => {
-                    let node = self.get_node(node_id)?.ok_or_else(|| StoreError::NotFound)?;
+                    let node = self
+                        .get_node(node_id)?
+                        .ok_or_else(|| StoreError::NotFound)?;
                     let result = node.search(key);
                     path_info.push(PathNodeInfo {
                         node_ref: current_ref,
@@ -320,7 +322,9 @@ impl<H: Hasher> HOTTree<H> {
                     // Leaf nodes are not counted
                 }
                 NodeRef::Real(node_id) => {
-                    let node = self.get_node(node_id)?.ok_or_else(|| StoreError::NotFound)?;
+                    let node = self
+                        .get_node(node_id)?
+                        .ok_or_else(|| StoreError::NotFound)?;
                     let span = node.span() as usize;
                     if span < span_counts.len() {
                         span_counts[span] += 1;
@@ -377,13 +381,13 @@ impl<H: Hasher> HOTTree<H> {
         while let Some(node_ref) = queue.pop_front() {
             match &node_ref {
                 NodeRef::Real(id) if id.is_leaf() => {
-                    let leaf = self
-                        .get_leaf(id)?
-                        .ok_or_else(|| StoreError::NotFound)?;
+                    let leaf = self.get_leaf(id)?.ok_or_else(|| StoreError::NotFound)?;
                     keys.push(leaf.key);
                 }
                 NodeRef::Real(node_id) => {
-                    let node = self.get_node(node_id)?.ok_or_else(|| StoreError::NotFound)?;
+                    let node = self
+                        .get_node(node_id)?
+                        .ok_or_else(|| StoreError::NotFound)?;
                     // Only traverse valid children
                     for i in 0..node.len() {
                         queue.push_back(node.children[i]);
@@ -543,14 +547,22 @@ impl<H: Hasher> HOTTree<H> {
                 if height > 1 {
                     // Leaf in node with h > 1 - Pushdown vulnerable
                     result.pushdown_vulnerable_count += 1;
-                    *result.pushdown_container_height_dist.entry(height).or_insert(0) += 1;
+                    *result
+                        .pushdown_container_height_dist
+                        .entry(height)
+                        .or_insert(0) += 1;
                 }
 
                 // Analyze full chain
                 self.analyze_full_chain(&current_path, k, result);
             } else {
                 // Child node pointer - recursive traversal
-                self.traverse_for_structure_analysis(child, current_path.clone(), depth + 1, result)?;
+                self.traverse_for_structure_analysis(
+                    child,
+                    current_path.clone(),
+                    depth + 1,
+                    result,
+                )?;
             }
         }
 
@@ -588,16 +600,19 @@ impl<H: Hasher> HOTTree<H> {
                 break;
             }
         }
-        *result.full_chain_distribution.entry(full_chain_len).or_insert(0) += 1;
+        *result
+            .full_chain_distribution
+            .entry(full_chain_len)
+            .or_insert(0) += 1;
 
         // 2. Calculate height gap position g*
         // g* = max{i : h(u_i) + 1 < h(u_{i-1})}
         // Traverse from leaf to root, find first height gap
         let mut g_star = 0;
         for i in 1..path.len() {
-            let h_i = path[i].1;      // Current node height
+            let h_i = path[i].1; // Current node height
             let h_prev = path[i - 1].1; // Parent node height
-            // Height gap condition: h(u_i) + 1 < h(u_{i-1})
+                                        // Height gap condition: h(u_i) + 1 < h(u_{i-1})
             if (h_i as usize + 1) < h_prev as usize {
                 g_star = i;
             }
@@ -620,7 +635,9 @@ impl<H: Hasher> HOTTree<H> {
 
         let mut full_chain_len = 0;
         for i in (0..path.len()).rev() {
-            let node = self.get_node_by_ref(&path[i].node_ref)?.ok_or(StoreError::NotFound)?;
+            let node = self
+                .get_node_by_ref(&path[i].node_ref)?
+                .ok_or(StoreError::NotFound)?;
             if node.len() == k {
                 full_chain_len += 1;
             } else {
@@ -651,7 +668,8 @@ impl<H: Hasher> HOTTree<H> {
         }
 
         // Get leaf's parent node
-        let leaf_parent = self.get_node_by_ref(&path.last().unwrap().node_ref)?
+        let leaf_parent = self
+            .get_node_by_ref(&path.last().unwrap().node_ref)?
             .ok_or(StoreError::NotFound)?;
 
         Ok(Some(leaf_parent.height > 1))
@@ -684,7 +702,9 @@ impl<H: Hasher> HOTTree<H> {
         // Collect height of each node on path
         let mut heights: Vec<u8> = Vec::with_capacity(path.len());
         for info in &path {
-            let node = self.get_node_by_ref(&info.node_ref)?.ok_or(StoreError::NotFound)?;
+            let node = self
+                .get_node_by_ref(&info.node_ref)?
+                .ok_or(StoreError::NotFound)?;
             heights.push(node.height);
         }
 
@@ -854,7 +874,9 @@ impl<H: Hasher> HOTTree<H> {
         // Calculate PathMask (union of all ancestor nodes' masks)
         let mut path_mask = [0u64; 4];
         for info in &path {
-            let node = self.get_node_by_ref(&info.node_ref)?.ok_or(StoreError::NotFound)?;
+            let node = self
+                .get_node_by_ref(&info.node_ref)?
+                .ok_or(StoreError::NotFound)?;
             for i in 0..4 {
                 path_mask[i] |= node.extraction_masks[i];
             }
@@ -872,7 +894,8 @@ impl<H: Hasher> HOTTree<H> {
         }
 
         let leaf_parent_info = path.last().unwrap();
-        let leaf_parent = self.get_node_by_ref(&leaf_parent_info.node_ref)?
+        let leaf_parent = self
+            .get_node_by_ref(&leaf_parent_info.node_ref)?
             .ok_or(StoreError::NotFound)?;
 
         // Compute exact max(D_path)
@@ -883,7 +906,9 @@ impl<H: Hasher> HOTTree<H> {
         let mut ancestor_path_mask = [0u64; 4];
         for (i, info) in path.iter().enumerate() {
             if i < path.len() - 1 {
-                let node = self.get_node_by_ref(&info.node_ref)?.ok_or(StoreError::NotFound)?;
+                let node = self
+                    .get_node_by_ref(&info.node_ref)?
+                    .ok_or(StoreError::NotFound)?;
                 for j in 0..4 {
                     ancestor_path_mask[j] |= node.extraction_masks[j];
                 }
@@ -911,15 +936,15 @@ impl<H: Hasher> HOTTree<H> {
         eprintln!("Total leaves: {}", infos.len());
 
         // PathMask size distribution
-        let mut path_mask_sizes: Vec<usize> = infos.iter()
-            .map(|info| info.path_mask_size())
-            .collect();
+        let mut path_mask_sizes: Vec<usize> =
+            infos.iter().map(|info| info.path_mask_size()).collect();
         path_mask_sizes.sort();
 
         let min_size = path_mask_sizes[0];
         let max_size = *path_mask_sizes.last().unwrap();
         let median_size = path_mask_sizes[path_mask_sizes.len() / 2];
-        let avg_size: f64 = path_mask_sizes.iter().sum::<usize>() as f64 / path_mask_sizes.len() as f64;
+        let avg_size: f64 =
+            path_mask_sizes.iter().sum::<usize>() as f64 / path_mask_sizes.len() as f64;
 
         eprintln!("\nPathMask size distribution:");
         eprintln!("  Min: {}", min_size);
@@ -928,9 +953,7 @@ impl<H: Hasher> HOTTree<H> {
         eprintln!("  Average: {:.2}", avg_size);
 
         // max_d_path distribution
-        let mut d_paths: Vec<u16> = infos.iter()
-            .map(|info| info.max_d_path)
-            .collect();
+        let mut d_paths: Vec<u16> = infos.iter().map(|info| info.max_d_path).collect();
         d_paths.sort();
 
         eprintln!("\nmax(D_path) distribution:");
@@ -939,16 +962,17 @@ impl<H: Hasher> HOTTree<H> {
         eprintln!("  Median: {}", d_paths[d_paths.len() / 2]);
 
         // bits_to_forge distribution
-        let mut forge_bits: Vec<usize> = infos.iter()
-            .map(|info| info.bits_to_forge())
-            .collect();
+        let mut forge_bits: Vec<usize> = infos.iter().map(|info| info.bits_to_forge()).collect();
         forge_bits.sort();
 
         eprintln!("\nBits to forge distribution:");
         eprintln!("  Min: {}", forge_bits[0]);
         eprintln!("  Max: {}", *forge_bits.last().unwrap());
         eprintln!("  Median: {}", forge_bits[forge_bits.len() / 2]);
-        eprintln!("  Average: {:.2}", forge_bits.iter().sum::<usize>() as f64 / forge_bits.len() as f64);
+        eprintln!(
+            "  Average: {:.2}",
+            forge_bits.iter().sum::<usize>() as f64 / forge_bits.len() as f64
+        );
 
         Ok(())
     }
@@ -1146,12 +1170,10 @@ impl<H: Hasher> HOTTree<H> {
                 // Get child node
                 let child_node = match child {
                     NodeRef::Real(id) => self.get_node(id)?.ok_or(StoreError::NotFound)?,
-                    NodeRef::Temp(tid) => {
-                        match self.get_pending_node(*tid) {
-                            Some(n) => std::sync::Arc::new(n.clone()),
-                            None => continue,
-                        }
-                    }
+                    NodeRef::Temp(tid) => match self.get_pending_node(*tid) {
+                        Some(n) => std::sync::Arc::new(n.clone()),
+                        None => continue,
+                    },
                 };
 
                 let child_disc_bits = child_node.discriminative_bits();
@@ -1161,9 +1183,8 @@ impl<H: Hasher> HOTTree<H> {
                     if d as usize >= target {
                         // Needs (pos + 1) pull ups
                         let pullup_count = pos + 1;
-                        best_pullup_count = Some(
-                            best_pullup_count.map_or(pullup_count, |b| b.min(pullup_count))
-                        );
+                        best_pullup_count =
+                            Some(best_pullup_count.map_or(pullup_count, |b| b.min(pullup_count)));
                         break; // Found first satisfying one
                     }
                 }
@@ -1207,22 +1228,36 @@ impl<H: Hasher> HOTTree<H> {
         println!("\n=== H=1 Nodes Analysis (Leaf Containers) ===\n");
 
         let mut total_h1_nodes = 0;
-        let mut entries_dist: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut entries_dist: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::new();
         let mut span_dist: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
         let mut full_nodes = 0;
         let mut near_full_nodes = 0; // 30-31 entries
         let mut total_leaves = 0;
 
         // Recursively traverse and collect h=1 nodes
-        self.collect_h1_stats(&root_ref, &mut total_h1_nodes, &mut entries_dist,
-                              &mut span_dist, &mut full_nodes, &mut near_full_nodes, &mut total_leaves)?;
+        self.collect_h1_stats(
+            &root_ref,
+            &mut total_h1_nodes,
+            &mut entries_dist,
+            &mut span_dist,
+            &mut full_nodes,
+            &mut near_full_nodes,
+            &mut total_leaves,
+        )?;
 
         println!("Total h=1 nodes: {}", total_h1_nodes);
         println!("Total leaves in h=1 nodes: {}", total_leaves);
-        println!("Full nodes (32 entries): {} ({:.1}%)", full_nodes,
-                 100.0 * full_nodes as f64 / total_h1_nodes.max(1) as f64);
-        println!("Near-full nodes (30-31 entries): {} ({:.1}%)", near_full_nodes,
-                 100.0 * near_full_nodes as f64 / total_h1_nodes.max(1) as f64);
+        println!(
+            "Full nodes (32 entries): {} ({:.1}%)",
+            full_nodes,
+            100.0 * full_nodes as f64 / total_h1_nodes.max(1) as f64
+        );
+        println!(
+            "Near-full nodes (30-31 entries): {} ({:.1}%)",
+            near_full_nodes,
+            100.0 * near_full_nodes as f64 / total_h1_nodes.max(1) as f64
+        );
 
         // Entries distribution
         println!("\nEntries distribution:");
@@ -1231,8 +1266,17 @@ impl<H: Hasher> HOTTree<H> {
         for (entries, count) in entries_vec.iter().take(15) {
             let bar_len = **count * 50 / total_h1_nodes.max(1);
             let bar: String = "█".repeat(bar_len);
-            let marker = if **entries == 32 { " ← FULL" } else if **entries >= 30 { " ← near full" } else { "" };
-            println!("  {:>2} entries: {:>6} nodes {:}{}", entries, count, bar, marker);
+            let marker = if **entries == crate::config::K {
+                " ← FULL"
+            } else if **entries >= 30 {
+                " ← near full"
+            } else {
+                ""
+            };
+            println!(
+                "  {:>2} entries: {:>6} nodes {:}{}",
+                entries, count, bar, marker
+            );
         }
 
         // Span distribution
@@ -1248,16 +1292,27 @@ impl<H: Hasher> HOTTree<H> {
         // Attack analysis
         println!("\n--- Attack Surface ---");
         let attack_targets = full_nodes + near_full_nodes;
-        println!("High-value targets (entries >= 30): {} nodes", attack_targets);
+        println!(
+            "High-value targets (entries >= 30): {} nodes",
+            attack_targets
+        );
         println!("If we can overflow these, Pull Up will propagate upward.");
 
         // Analyze h=1 nodes' parent_max_d_path and max_span
         println!("\n--- H=1 Nodes: parent_max_d_path Analysis ---");
         let mut pmdp_dist: std::collections::HashMap<u16, usize> = std::collections::HashMap::new();
-        let mut max_span_dist: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
-        let mut remaining_capacity: std::collections::HashMap<i32, usize> = std::collections::HashMap::new(); // max_span - (entries - 1)
+        let mut max_span_dist: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::new();
+        let mut remaining_capacity: std::collections::HashMap<i32, usize> =
+            std::collections::HashMap::new(); // max_span - (entries - 1)
 
-        self.collect_h1_pmdp(&root_ref, 0, &mut pmdp_dist, &mut max_span_dist, &mut remaining_capacity)?;
+        self.collect_h1_pmdp(
+            &root_ref,
+            0,
+            &mut pmdp_dist,
+            &mut max_span_dist,
+            &mut remaining_capacity,
+        )?;
 
         println!("\nparent_max_d_path distribution:");
         let mut pmdp_vec: Vec<_> = pmdp_dist.iter().collect();
@@ -1284,8 +1339,15 @@ impl<H: Hasher> HOTTree<H> {
         for (rc, count) in rc_vec.iter().take(15) {
             let bar_len = **count * 40 / total_h1_nodes.max(1);
             let bar: String = "█".repeat(bar_len);
-            let marker = if **rc <= 0 { " ← no room for normal insert" } else { "" };
-            println!("  remaining={:>3}: {:>6} nodes {:}{}", rc, count, bar, marker);
+            let marker = if **rc <= 0 {
+                " ← no room for normal insert"
+            } else {
+                ""
+            };
+            println!(
+                "  remaining={:>3}: {:>6} nodes {:}{}",
+                rc, count, bar, marker
+            );
         }
 
         // Analyze h=2 attack targets
@@ -1294,15 +1356,24 @@ impl<H: Hasher> HOTTree<H> {
 
         // Analyze ancestor chain of full h=1 nodes
         println!("\n--- Ancestor Chain Analysis for Full H=1 Nodes ---");
-        let mut chain_lengths: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut chain_lengths: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::new();
         let mut parent_full_count = 0;
         let mut parent_near_full_count = 0;
 
-        self.analyze_full_h1_ancestors(&root_ref, &mut vec![], &mut chain_lengths,
-                                        &mut parent_full_count, &mut parent_near_full_count)?;
+        self.analyze_full_h1_ancestors(
+            &root_ref,
+            &mut vec![],
+            &mut chain_lengths,
+            &mut parent_full_count,
+            &mut parent_near_full_count,
+        )?;
 
         println!("Full h=1 nodes with FULL parent: {}", parent_full_count);
-        println!("Full h=1 nodes with near-full parent (30-31): {}", parent_near_full_count);
+        println!(
+            "Full h=1 nodes with near-full parent (30-31): {}",
+            parent_near_full_count
+        );
 
         println!("\nFull chain length distribution (from full h=1 nodes):");
         let mut chain_vec: Vec<_> = chain_lengths.iter().collect();
@@ -1341,12 +1412,12 @@ impl<H: Hasher> HOTTree<H> {
 
         if node.height == 1 {
             // This is h=1 node
-            if node.len() == 32 {
+            if node.len() == crate::config::K {
                 // Full node, analyze ancestor chain
                 // Calculate how many consecutive full nodes going upward
                 let mut chain_len = 1; // Including self
                 for &ancestor_entries in path.iter().rev().skip(1) {
-                    if ancestor_entries == 32 {
+                    if ancestor_entries == crate::config::K {
                         chain_len += 1;
                     } else {
                         break;
@@ -1367,8 +1438,13 @@ impl<H: Hasher> HOTTree<H> {
         } else {
             // Recursively traverse child nodes
             for i in 0..node.len() {
-                self.analyze_full_h1_ancestors(&node.children[i], path, chain_lengths,
-                                               parent_full, parent_near_full)?;
+                self.analyze_full_h1_ancestors(
+                    &node.children[i],
+                    path,
+                    chain_lengths,
+                    parent_full,
+                    parent_near_full,
+                )?;
             }
         }
 
@@ -1385,7 +1461,8 @@ impl<H: Hasher> HOTTree<H> {
 
         // Sort by attack value: prioritize ancestor full, h2 near full, h1 first_disc large
         targets.sort_by(|a, b| {
-            b.ancestor_full_count.cmp(&a.ancestor_full_count)
+            b.ancestor_full_count
+                .cmp(&a.ancestor_full_count)
                 .then(a.h2_slack.cmp(&b.h2_slack))
                 .then(b.best_h1_first_disc.cmp(&a.best_h1_first_disc))
         });
@@ -1394,21 +1471,36 @@ impl<H: Hasher> HOTTree<H> {
         println!("\nTop 10 attack targets (sorted by: ancestor_full_count DESC, h2_slack ASC, h1_first_disc DESC):\n");
 
         for (i, t) in targets.iter().take(10).enumerate() {
-            println!("#{}: ancestor_full={}, h2_entries={}, h2_slack={}, h2_gap={}",
-                     i + 1, t.ancestor_full_count, t.h2_entries, t.h2_slack, t.h2_gap_size);
-            println!("    best_h1: first_disc={}, entries={}, pmdp={}, can_consecutive={}",
-                     t.best_h1_first_disc, t.best_h1_entries, t.best_h1_pmdp, t.best_h1_can_consecutive);
+            println!(
+                "#{}: ancestor_full={}, h2_entries={}, h2_slack={}, h2_gap={}",
+                i + 1,
+                t.ancestor_full_count,
+                t.h2_entries,
+                t.h2_slack,
+                t.h2_gap_size
+            );
+            println!(
+                "    best_h1: first_disc={}, entries={}, pmdp={}, can_consecutive={}",
+                t.best_h1_first_disc, t.best_h1_entries, t.best_h1_pmdp, t.best_h1_can_consecutive
+            );
 
             // Calculate fill strategy
             let h1_fill_needed = 32 - t.best_h1_entries;
             let consecutive_range = t.best_h1_pmdp + 1..t.best_h1_pmdp + 33;
-            println!("    Strategy: fill h=1 with {} keys in range [{}, {}]",
-                     h1_fill_needed, consecutive_range.start, consecutive_range.end - 1);
+            println!(
+                "    Strategy: fill h=1 with {} keys in range [{}, {}]",
+                h1_fill_needed,
+                consecutive_range.start,
+                consecutive_range.end - 1
+            );
             println!();
         }
 
         // Statistics
-        let full_ancestor_targets = targets.iter().filter(|t| t.ancestor_full_count >= 2).count();
+        let full_ancestor_targets = targets
+            .iter()
+            .filter(|t| t.ancestor_full_count >= 2)
+            .count();
         let near_full_h2 = targets.iter().filter(|t| t.h2_slack <= 5).count();
         println!("Summary:");
         println!("  h=2 with ancestor_full >= 2: {}", full_ancestor_targets);
@@ -1428,11 +1520,17 @@ impl<H: Hasher> HOTTree<H> {
             None => return Ok(()),
         };
 
-        println!("\nRoot: height={}, entries={}, slack={}", root.height, root.len(), 32 - root.len());
+        println!(
+            "\nRoot: height={}, entries={}, slack={}",
+            root.height,
+            root.len(),
+            crate::config::K - root.len()
+        );
         println!("      disc_bits={:?}", root.discriminative_bits());
 
         // Choose a path leading to full nodes
-        let mut path_entries: Vec<(u8, usize, Vec<u16>)> = vec![(root.height, root.len(), root.discriminative_bits())];
+        let mut path_entries: Vec<(u8, usize, Vec<u16>)> =
+            vec![(root.height, root.len(), root.discriminative_bits())];
         let mut current_ref = root_ref.clone();
         let mut current_pmdp = 0u16;
 
@@ -1444,10 +1542,17 @@ impl<H: Hasher> HOTTree<H> {
 
             if node.height == 1 {
                 // Found h=1, print information
-                println!("\n  h=1: entries={}, slack={}", node.len(), 32 - node.len());
+                println!(
+                    "\n  h=1: entries={}, slack={}",
+                    node.len(),
+                    crate::config::K - node.len()
+                );
                 println!("       disc_bits={:?}", node.discriminative_bits());
                 println!("       pmdp={}", current_pmdp);
-                println!("       first_disc={}", node.first_discriminative_bit().unwrap_or(0));
+                println!(
+                    "       first_disc={}",
+                    node.first_discriminative_bit().unwrap_or(0)
+                );
                 break;
             }
 
@@ -1466,7 +1571,12 @@ impl<H: Hasher> HOTTree<H> {
             let child_pmdp = node.compute_max_d_path(best_idx).unwrap_or(current_pmdp);
 
             if let Some(child) = self.get_node_by_ref_internal(&node.children[best_idx])? {
-                println!("\n  h={}: entries={}, slack={}", child.height, child.len(), 32 - child.len());
+                println!(
+                    "\n  h={}: entries={}, slack={}",
+                    child.height,
+                    child.len(),
+                    crate::config::K - child.len()
+                );
                 println!("       disc_bits={:?}", child.discriminative_bits());
                 path_entries.push((child.height, child.len(), child.discriminative_bits()));
                 current_ref = node.children[best_idx].clone();
@@ -1480,18 +1590,25 @@ impl<H: Hasher> HOTTree<H> {
         println!("\n--- Attack Cost Analysis ---");
         let mut _total_overflow_to_root = 0;
         for (h, entries, _) in path_entries.iter().rev() {
-            if *entries == 32 {
+            if *entries == crate::config::K {
                 _total_overflow_to_root += 1;
                 println!("  h={} is FULL → will overflow", h);
             } else {
-                println!("  h={} has slack {} → stops here", h, 32 - entries);
+                println!(
+                    "  h={} has slack {} → stops here",
+                    h,
+                    crate::config::K - entries
+                );
                 break;
             }
         }
 
-        let root_slack = 32 - root.len();
+        let root_slack = crate::config::K - root.len();
         println!("\nTo increase tree height:");
-        println!("  Root slack: {} (need {} more overflow chains to fill)", root_slack, root_slack);
+        println!(
+            "  Root slack: {} (need {} more overflow chains to fill)",
+            root_slack, root_slack
+        );
         println!("  Each full overflow chain: h=1 → h=2 → h=3 → h=4 → Root (+1 entry)");
 
         Ok(())
@@ -1577,7 +1694,6 @@ impl<H: Hasher> HOTTree<H> {
         Ok(())
     }
 
-
     fn collect_h1_pmdp(
         &self,
         node_ref: &NodeRef,
@@ -1608,8 +1724,13 @@ impl<H: Hasher> HOTTree<H> {
             // Recursively traverse child nodes, update parent_max_d_path
             for i in 0..node.len() {
                 let child_max_d_path = node.compute_max_d_path(i).unwrap_or(parent_max_d_path);
-                self.collect_h1_pmdp(&node.children[i], child_max_d_path,
-                                     pmdp_dist, max_span_dist, remaining_dist)?;
+                self.collect_h1_pmdp(
+                    &node.children[i],
+                    child_max_d_path,
+                    pmdp_dist,
+                    max_span_dist,
+                    remaining_dist,
+                )?;
             }
         }
 
@@ -1648,8 +1769,15 @@ impl<H: Hasher> HOTTree<H> {
         } else {
             // Recursively traverse child nodes
             for i in 0..node.len() {
-                self.collect_h1_stats(&node.children[i], total, entries_dist,
-                                      span_dist, full, near_full, total_leaves)?;
+                self.collect_h1_stats(
+                    &node.children[i],
+                    total,
+                    entries_dist,
+                    span_dist,
+                    full,
+                    near_full,
+                    total_leaves,
+                )?;
             }
         }
 
@@ -1683,7 +1811,8 @@ impl<H: Hasher> HOTTree<H> {
 
         let mut total_nodes = 0;
         let mut total_leaves = 0;
-        let mut entries_dist: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut entries_dist: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::new();
         let mut span_dist: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
         let mut full_nodes = 0;
         let mut min_first_disc = u16::MAX;
@@ -1751,7 +1880,11 @@ impl<H: Hasher> HOTTree<H> {
 
         println!("Total internal nodes: {}", total_nodes);
         println!("Total leaf entries: {}", total_leaves);
-        println!("Full nodes (32 entries): {} ({:.1}%)", full_nodes, 100.0 * full_nodes as f64 / total_nodes as f64);
+        println!(
+            "Full nodes (32 entries): {} ({:.1}%)",
+            full_nodes,
+            100.0 * full_nodes as f64 / total_nodes as f64
+        );
 
         if min_first_disc != u16::MAX {
             println!("Disc bit range: [{}, {}]", min_first_disc, max_last_disc);
@@ -1781,7 +1914,10 @@ impl<H: Hasher> HOTTree<H> {
     }
 
     /// Internal helper: get node via NodeRef (returns None if leaf)
-    fn get_node_by_ref_internal(&self, node_ref: &NodeRef) -> Result<Option<std::sync::Arc<crate::node::PersistentHOTNode>>> {
+    fn get_node_by_ref_internal(
+        &self,
+        node_ref: &NodeRef,
+    ) -> Result<Option<std::sync::Arc<crate::node::PersistentHOTNode>>> {
         match node_ref {
             NodeRef::Real(id) if id.is_leaf() => Ok(None),
             NodeRef::Real(node_id) => {
@@ -1818,9 +1954,7 @@ impl<H: Hasher> HOTTree<H> {
                 println!("Root is a leaf, no children.");
                 return Ok(());
             }
-            NodeRef::Real(node_id) => {
-                self.get_node(node_id)?.ok_or(StoreError::NotFound)?
-            }
+            NodeRef::Real(node_id) => self.get_node(node_id)?.ok_or(StoreError::NotFound)?,
             NodeRef::Temp(tid) if self.is_temp_leaf(*tid) => {
                 println!("Root is a leaf, no children.");
                 return Ok(());
@@ -1841,7 +1975,12 @@ impl<H: Hasher> HOTTree<H> {
             let sparse_key = root.sparse_partial_keys[i];
 
             println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-            println!("Child [{}] (sparse_key={:0width$b})", i, sparse_key, width = root.span() as usize);
+            println!(
+                "Child [{}] (sparse_key={:0width$b})",
+                i,
+                sparse_key,
+                width = root.span() as usize
+            );
             println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
             match child_ref {
@@ -1890,9 +2029,7 @@ impl<H: Hasher> HOTTree<H> {
                 println!("Root is a leaf, no children.");
                 return Ok(());
             }
-            NodeRef::Real(node_id) => {
-                self.get_node(node_id)?.ok_or(StoreError::NotFound)?
-            }
+            NodeRef::Real(node_id) => self.get_node(node_id)?.ok_or(StoreError::NotFound)?,
             NodeRef::Temp(tid) if self.is_temp_leaf(*tid) => {
                 println!("Root is a leaf, no children.");
                 return Ok(());

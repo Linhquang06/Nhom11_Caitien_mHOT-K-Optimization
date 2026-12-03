@@ -2,7 +2,9 @@
 
 use super::core::PersistentHOTNode;
 use super::types::{BiNode, NodeRef};
-use crate::bits::{pdep32, pext32};
+use crate::bits::{pdep_key, pext_key};
+use crate::config::FULL_MASK;
+use crate::config::{mask_for_len, PKey, K};
 
 /// Representation of child nodes after Split
 ///
@@ -55,7 +57,9 @@ impl SplitChild {
     pub fn total_leaf_count(&self) -> u32 {
         match self {
             SplitChild::Existing { leaf_count, .. } => *leaf_count,
-            SplitChild::Node { total_leaf_count, .. } => *total_leaf_count,
+            SplitChild::Node {
+                total_leaf_count, ..
+            } => *total_leaf_count,
             SplitChild::TwoEntryNode {
                 left_leaf_count,
                 right_leaf_count,
@@ -102,7 +106,7 @@ impl PersistentHOTNode {
         new_bit_value: bool,
         first_affected_index: usize,
         num_affected_entries: usize,
-        subtree_prefix: u32,
+        subtree_prefix: PKey,
         new_child: NodeRef,
         new_child_leaf_count: u32,
     ) -> (u16, SplitChild, SplitChild) {
@@ -187,7 +191,7 @@ impl PersistentHOTNode {
         new_bit_value: bool,
         first_affected_index: usize,
         num_affected_entries: usize,
-        subtree_prefix: u32,
+        subtree_prefix: PKey,
         new_child: NodeRef,
         new_child_leaf_count: u32,
     ) -> SplitChild {
@@ -200,9 +204,19 @@ impl PersistentHOTNode {
             let existing_child = self.children[indices[0]];
             let existing_leaf_count = self.child_leaf_count[indices[0]];
             let (left, right, left_leaf_count, right_leaf_count) = if new_bit_value {
-                (existing_child, new_child, existing_leaf_count, new_child_leaf_count)
+                (
+                    existing_child,
+                    new_child,
+                    existing_leaf_count,
+                    new_child_leaf_count,
+                )
             } else {
-                (new_child, existing_child, new_child_leaf_count, existing_leaf_count)
+                (
+                    new_child,
+                    existing_child,
+                    new_child_leaf_count,
+                    existing_leaf_count,
+                )
             };
             // Return TwoEntryNode, height calculated during materialization
             return SplitChild::TwoEntryNode {
@@ -239,9 +253,9 @@ impl PersistentHOTNode {
             first_disc_bit: PersistentHOTNode::compute_first_disc_bit(&new_masks),
             used_entries_mask: 0,
             extraction_masks: new_masks,
-            sparse_partial_keys: [0; 32],
-            children: [NodeRef::default(); 32],
-            child_leaf_count: [0; 32], // Initialize to 0, maintained by Phase 2.x later
+            sparse_partial_keys: [0; K],
+            children: [NodeRef::default(); K],
+            child_leaf_count: [0; K], // Initialize to 0, maintained by Phase 2.x later
         };
 
         // Get mask for new bit in sparse key
@@ -252,13 +266,13 @@ impl PersistentHOTNode {
             let compressed_span = relevant_bits.count_ones();
             let low_mask = new_bit_mask - 1;
             let high_mask = if compressed_span > 0 {
-                ((1u32 << compressed_span) - 1) & !low_mask
+                mask_for_len(compressed_span as usize) & !low_mask
             } else {
                 0
             };
             (high_mask << 1) | low_mask
         } else {
-            u32::MAX
+            FULL_MASK
         };
 
         // Step 4: Calculate boundary of affected subtree within partition
@@ -284,16 +298,16 @@ impl PersistentHOTNode {
         // Step 5: Calculate new entry's sparse key
         // C++ L200: Use mSubtreePrefixPartialKey (shared prefix of affected subtree), not single entry's sparse key
         // This ensures new entry's sparse key doesn't contain discriminative bits within affected subtree
-        let prefix_compressed = pext32(subtree_prefix, relevant_bits);
+        let prefix_compressed = pext_key(subtree_prefix, relevant_bits);
         let prefix_reencoded = if is_new_bit {
-            pdep32(prefix_compressed, deposit_mask)
+            pdep_key(prefix_compressed, deposit_mask)
         } else {
             prefix_compressed
         };
         let new_entry_sparse = if new_bit_value {
-            prefix_reencoded | new_bit_mask  // bit = 1
+            prefix_reencoded | new_bit_mask // bit = 1
         } else {
-            prefix_reencoded  // bit = 0
+            prefix_reencoded // bit = 0
         };
 
         // Step 6: Compress entries, following C++ three-section processing
@@ -323,9 +337,9 @@ impl PersistentHOTNode {
 
             // Process current entry
             let old_sparse = self.sparse_partial_keys[old_idx];
-            let compressed = pext32(old_sparse, relevant_bits);
+            let compressed = pext_key(old_sparse, relevant_bits);
             let reencoded = if is_new_bit {
-                pdep32(compressed, deposit_mask)
+                pdep_key(compressed, deposit_mask)
             } else {
                 compressed
             };
@@ -425,9 +439,9 @@ impl PersistentHOTNode {
             first_disc_bit: PersistentHOTNode::compute_first_disc_bit(&new_masks),
             used_entries_mask: 0,
             extraction_masks: new_masks,
-            sparse_partial_keys: [0; 32],
-            children: [NodeRef::default(); 32],
-            child_leaf_count: [0; 32],
+            sparse_partial_keys: [0; K],
+            children: [NodeRef::default(); K],
+            child_leaf_count: [0; K],
         };
 
         // Re-encode sparse keys using relevant_bits as compression mask
@@ -435,7 +449,7 @@ impl PersistentHOTNode {
         let mut total_leaf_count = 0u32;
         for (new_idx, &old_idx) in indices.iter().enumerate() {
             let old_sparse = self.sparse_partial_keys[old_idx];
-            let new_sparse = pext32(old_sparse, relevant_bits);
+            let new_sparse = pext_key(old_sparse, relevant_bits);
             new_node.sparse_partial_keys[new_idx] = new_sparse;
             new_node.children[new_idx] = self.children[old_idx];
             new_node.child_leaf_count[new_idx] = self.child_leaf_count[old_idx];
@@ -509,13 +523,22 @@ impl PersistentHOTNode {
             new_leaf_count: u32,
         ) {
             match child {
-                SplitChild::Existing { node_ref, leaf_count } => {
+                SplitChild::Existing {
+                    node_ref,
+                    leaf_count,
+                } => {
                     debug_assert!(index == 0, "index out of bounds for Existing split child");
                     *node_ref = new_ref;
                     *leaf_count = new_leaf_count;
                 }
-                SplitChild::Node { node, total_leaf_count } => {
-                    debug_assert!(index < node.len(), "index out of bounds for split child node");
+                SplitChild::Node {
+                    node,
+                    total_leaf_count,
+                } => {
+                    debug_assert!(
+                        index < node.len(),
+                        "index out of bounds for split child node"
+                    );
                     // Update total_leaf_count: subtract old, add new
                     *total_leaf_count = total_leaf_count
                         .saturating_sub(node.child_leaf_count[index])

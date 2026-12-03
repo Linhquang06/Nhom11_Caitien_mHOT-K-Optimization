@@ -172,7 +172,10 @@ impl<H: Hasher> HOTTree<H> {
         path: &[PathEntry],
         fork_depth: usize,
     ) -> Result<Option<([u8; 32], Vec<u8>)>> {
-        debug_assert!(fork_depth < path.len(), "fork_depth should be within path bounds");
+        debug_assert!(
+            fork_depth < path.len(),
+            "fork_depth should be within path bounds"
+        );
         if fork_depth >= path.len() {
             return Ok(None);
         }
@@ -339,11 +342,7 @@ impl<H: Hasher> HOTTree<H> {
     /// let results = tree.range_scan(&start, &end).unwrap();
     /// // results contains all elements with key in [0x20, 0x80) range
     /// ```
-    pub fn range_scan(
-        &self,
-        start: &[u8; 32],
-        end: &[u8; 32],
-    ) -> Result<Vec<([u8; 32], Vec<u8>)>> {
+    pub fn range_scan(&self, start: &[u8; 32], end: &[u8; 32]) -> Result<Vec<([u8; 32], Vec<u8>)>> {
         let mut results = Vec::new();
 
         // Start from start
@@ -417,7 +416,9 @@ impl<H: Hasher> HOTTree<H> {
             return Ok(None);
         }
 
-        if let Some((depth, next_child_index)) = Self::find_right_sibling_depth(&path, path.len() - 1) {
+        if let Some((depth, next_child_index)) =
+            Self::find_right_sibling_depth(&path, path.len() - 1)
+        {
             let node = self.get_node_from_ref(&path[depth].node_ref)?;
             let next_child_ref = node.children[next_child_index];
             return self.descend_to_minimum(&next_child_ref);
@@ -583,7 +584,11 @@ mod tests {
                 let (found_key, _) = result.unwrap();
                 let mut expected = [0x00; 32];
                 expected[0] = (i + 1) * 16;
-                assert_eq!(found_key, expected, "Query {:02x}, expected {:02x}", query[0], expected[0]);
+                assert_eq!(
+                    found_key, expected,
+                    "Query {:02x}, expected {:02x}",
+                    query[0], expected[0]
+                );
             } else {
                 // 0x98 > 0x90, no larger element
                 assert!(result.is_none());
@@ -599,8 +604,10 @@ mod tests {
 
         // Insert two keys: 0x40 and 0x80
         // Their first difference bit is at bit 0 (MSB)
-        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x80), b"v80".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x80), b"v80".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // Query 0x30, should return 0x40
@@ -621,9 +628,12 @@ mod tests {
         let mut tree = create_test_tree();
 
         // Insert 0x20, 0x40, 0x60
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x60), b"v60".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x60), b"v60".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // Query 0x30, should return 0x40
@@ -642,8 +652,10 @@ mod tests {
         // Test using lower_bound before commit (Temp nodes)
         let mut tree = create_test_tree();
 
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x40), b"v40".to_vec())
+            .unwrap();
         // Don't commit, query directly
 
         let result = tree.lower_bound(&key_with_first_byte(0x30)).unwrap();
@@ -655,9 +667,12 @@ mod tests {
     fn test_successor_basic() {
         let mut tree = create_test_tree();
 
-        tree.insert(&key_with_first_byte(0x10), b"v10".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x30), b"v30".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x10), b"v10".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x30), b"v30".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // 0x10's successor is 0x20
@@ -732,9 +747,7 @@ mod tests {
         tree.commit(0).unwrap();
 
         // Scan full range [0x00, 0xFF)
-        let results = tree
-            .range_scan(&[0x00; 32], &[0xFF; 32])
-            .unwrap();
+        let results = tree.range_scan(&[0x00; 32], &[0xFF; 32]).unwrap();
 
         assert_eq!(results.len(), 5);
     }
@@ -764,9 +777,7 @@ mod tests {
         tree.commit(0).unwrap();
 
         // Scan all but limit to 3
-        let results = tree
-            .range_scan_limit(&[0x00; 32], &[0xFF; 32], 3)
-            .unwrap();
+        let results = tree.range_scan_limit(&[0x00; 32], &[0xFF; 32], 3).unwrap();
 
         assert_eq!(results.len(), 3);
         assert_eq!(results[0].0, key_with_first_byte(0x10));
@@ -798,9 +809,12 @@ mod tests {
         // Correct answer is 0x20, not 0x11
         let mut tree = create_test_tree();
 
-        tree.insert(&key_with_first_byte(0x10), b"v10".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x11), b"v11".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x10), b"v10".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x11), b"v11".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // lower_bound(0x12) should return 0x20
@@ -821,9 +835,11 @@ mod tests {
 
         // Insert 0x10, 0x11, 0x12, 0x13, 0x20
         for i in 0..4 {
-            tree.insert(&key_with_first_byte(0x10 + i), vec![i]).unwrap();
+            tree.insert(&key_with_first_byte(0x10 + i), vec![i])
+                .unwrap();
         }
-        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // lower_bound(0x14) should return 0x20
@@ -853,9 +869,12 @@ mod tests {
         // This scenario tests diff_bit falling between discriminative bits
         let mut tree = create_test_tree();
 
-        tree.insert(&key_with_first_byte(0x80), b"v80".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0x90), b"v90".to_vec()).unwrap();
-        tree.insert(&key_with_first_byte(0xE0), b"vE0".to_vec()).unwrap();
+        tree.insert(&key_with_first_byte(0x80), b"v80".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0x90), b"v90".to_vec())
+            .unwrap();
+        tree.insert(&key_with_first_byte(0xE0), b"vE0".to_vec())
+            .unwrap();
         tree.commit(0).unwrap();
 
         // lower_bound(0xA0) should return 0xE0

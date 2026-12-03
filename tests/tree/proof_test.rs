@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use persistent_hot::hash::Blake3Hasher;
 use persistent_hot::node::NodeId;
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -685,7 +685,9 @@ fn test_prove_multi_partial_nonexistent() {
     tree.commit(0).unwrap();
 
     // Try to prove all 10 (last 5 don't exist)
-    let result = tree.prove_multi(&keys).expect("prove_multi should not error");
+    let result = tree
+        .prove_multi(&keys)
+        .expect("prove_multi should not error");
 
     assert!(
         result.is_none(),

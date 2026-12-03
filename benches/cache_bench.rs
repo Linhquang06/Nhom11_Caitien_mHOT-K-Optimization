@@ -82,7 +82,10 @@ impl RocksDbBench {
     fn new() -> Self {
         let tempdir = TempDir::new("cache_bench_rocksdb").unwrap();
         let db = Arc::new(open_rocksdb(tempdir.path().to_str().unwrap()));
-        Self { db, _tempdir: tempdir }
+        Self {
+            db,
+            _tempdir: tempdir,
+        }
     }
 
     fn insert(&self, key: &[u8], value: &[u8]) {
@@ -128,10 +131,11 @@ fn bench_sequential_insert(c: &mut Criterion) {
     // 2. hashlink::LruCache + FxHasher
     group.bench_function("hashlink_fx", |b| {
         b.iter(|| {
-            let mut cache = hashlink::LruCache::<NodeId, NodeData, BuildHasherDefault<FxHasher>>::with_hasher(
-                CACHE_CAPACITY,
-                BuildHasherDefault::<FxHasher>::default(),
-            );
+            let mut cache =
+                hashlink::LruCache::<NodeId, NodeData, BuildHasherDefault<FxHasher>>::with_hasher(
+                    CACHE_CAPACITY,
+                    BuildHasherDefault::<FxHasher>::default(),
+                );
             for i in 0..NUM_OPERATIONS as u64 {
                 let key = make_node_id(i);
                 let value = make_node_data(i);
@@ -231,10 +235,11 @@ fn bench_zipf_get(c: &mut Criterion) {
 
     // 2. hashlink::LruCache + FxHasher
     group.bench_function("hashlink_fx", |b| {
-        let mut cache = hashlink::LruCache::<NodeId, NodeData, BuildHasherDefault<FxHasher>>::with_hasher(
-            CACHE_CAPACITY,
-            BuildHasherDefault::<FxHasher>::default(),
-        );
+        let mut cache =
+            hashlink::LruCache::<NodeId, NodeData, BuildHasherDefault<FxHasher>>::with_hasher(
+                CACHE_CAPACITY,
+                BuildHasherDefault::<FxHasher>::default(),
+            );
         for i in 0..CACHE_CAPACITY {
             cache.insert(keys[i], values[i]);
         }
@@ -275,10 +280,8 @@ fn bench_zipf_get(c: &mut Criterion) {
 
     // 5. wtinylfu::WTinyLfuCache
     group.bench_function("wtinylfu", |b| {
-        let mut cache = wtinylfu::WTinyLfuCache::<NodeId, NodeData>::new(
-            CACHE_CAPACITY,
-            CACHE_CAPACITY * 4,
-        );
+        let mut cache =
+            wtinylfu::WTinyLfuCache::<NodeId, NodeData>::new(CACHE_CAPACITY, CACHE_CAPACITY * 4);
         for i in 0..CACHE_CAPACITY {
             cache.put(keys[i], values[i]);
         }

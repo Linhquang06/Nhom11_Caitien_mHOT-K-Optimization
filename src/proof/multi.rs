@@ -28,7 +28,7 @@ pub struct MultiProofNodeEntry {
     /// Node's extraction masks
     pub extraction_masks: [u64; 4],
     /// Sparse partial keys of all children
-    pub sparse_partial_keys: Vec<u32>,
+    pub sparse_partial_keys: Vec<crate::config::PKey>,
     /// Leaf counts of all children (used to compute content_hash and Range Proof)
     ///
     /// V3 added: Number of leaves in each child subtree
@@ -117,8 +117,12 @@ impl HOTMultiProof {
                         next_level_map.insert(*key, idx);
                     }
                     None => {
-                        // Cannot find corresponding child node, proof invalid
-                        return false;
+                        // The routed child may be a leaf directly under this node.
+                        // Its hash remains in current_hashes and is authenticated
+                        // when the parent node is reconstructed.
+                        if !leaf_hashes.contains_key(key) {
+                            return false;
+                        }
                     }
                 }
             }
@@ -132,6 +136,14 @@ impl HOTMultiProof {
         for level in (0..num_levels).rev() {
             let level_nodes = &self.proof_nodes[level];
             let mut next_hashes: BTreeMap<[u8; 32], [u8; 32]> = BTreeMap::new();
+
+            // Preserve hashes of leaves that are direct children of a node
+            // and therefore do not have a MultiProofNodeEntry at this level.
+            for (key, hash) in &current_hashes {
+                if !key_to_node[level].contains_key(key) {
+                    next_hashes.insert(*key, *hash);
+                }
+            }
 
             for (node_idx, node_entry) in level_nodes.iter().enumerate() {
                 // Find keys belonging to this node
@@ -228,11 +240,8 @@ impl HOTMultiProof {
 
         let computed_hash = unique_hashes.pop_first().unwrap();
         let root_entry = &self.proof_nodes[0][0];
-        let computed_root_id = NodeId::internal_with_height(
-            root_entry.version,
-            root_entry.height,
-            &computed_hash,
-        );
+        let computed_root_id =
+            NodeId::internal_with_height(root_entry.version, root_entry.height, &computed_hash);
 
         &computed_root_id == root_id
     }
@@ -250,7 +259,7 @@ impl HOTMultiProof {
             .iter()
             .flat_map(|level| level.iter())
             .map(|n| {
-                32 + n.sparse_partial_keys.len() * 4
+                32 + n.sparse_partial_keys.len() * core::mem::size_of::<crate::config::PKey>()
                     + 1
                     + 8
                     + n.children_multiproof.size()

@@ -9,8 +9,7 @@
 
 use crate::hash::Hasher;
 use crate::node::{
-    extract_bit, find_first_differing_bit, BiNode, LeafData, NodeId, NodeRef,
-    PersistentHOTNode,
+    extract_bit, find_first_differing_bit, BiNode, LeafData, NodeId, NodeRef, PersistentHOTNode,
 };
 use crate::store::{Result, StoreError};
 
@@ -23,12 +22,9 @@ impl<H: Hasher> HOTTree<H> {
     /// Immediately computes hash and persists after each insertion.
     pub(crate) fn insert_immediate(&mut self, key: &[u8; 32], value: Vec<u8>) -> Result<()> {
         // Create and store leaf
-        let leaf = LeafData {
-            key: *key,
-            value,
-        };
+        let leaf = LeafData { key: *key, value };
         let leaf_id = leaf.compute_node_id::<H>(self.version);
-        self.put_leaf(&leaf_id, leaf)?;  // Transfer ownership to avoid clone
+        self.put_leaf(&leaf_id, leaf)?; // Transfer ownership to avoid clone
 
         match &self.root_id {
             None => {
@@ -74,9 +70,7 @@ impl<H: Hasher> HOTTree<H> {
             // Get node based on current_ref type
             let node = match &current_ref {
                 NodeRef::Real(node_id) => {
-                    let arc_node = self
-                        .get_node(node_id)?
-                        .ok_or(StoreError::NotFound)?;
+                    let arc_node = self.get_node(node_id)?.ok_or(StoreError::NotFound)?;
                     (*arc_node).clone()
                 }
                 NodeRef::Temp(tid) => {
@@ -111,8 +105,7 @@ impl<H: Hasher> HOTTree<H> {
                         new_node.children[index] = NodeRef::Real(leaf_id);
                         let new_node_id = new_node.compute_node_id::<H>(self.version);
                         self.put_node(&new_node_id, new_node)?;
-                        return self
-                            .propagate_pointer_updates(stack, NodeRef::Real(new_node_id));
+                        return self.propagate_pointer_updates(stack, NodeRef::Real(new_node_id));
                     }
                     NodeRef::Real(_) => {
                         // Internal node: recursively enter child node to replace
@@ -138,8 +131,8 @@ impl<H: Hasher> HOTTree<H> {
             }
 
             // Find diff bit
-            let diff_bit = find_first_differing_bit(&affected_key, key)
-                .expect("Keys must be different");
+            let diff_bit =
+                find_first_differing_bit(&affected_key, key).expect("Keys must be different");
             let new_bit_value = extract_bit(key, diff_bit);
 
             // Get InsertInformation to determine isSingleEntry
@@ -213,12 +206,8 @@ impl<H: Hasher> HOTTree<H> {
 
         if parent_node.height > bi_node_height {
             // Intermediate Node Creation
-            let new_child = PersistentHOTNode::two_leaves(
-                existing_key,
-                existing_leaf_id,
-                new_key,
-                new_leaf_id,
-            );
+            let new_child =
+                PersistentHOTNode::two_leaves(existing_key, existing_leaf_id, new_key, new_leaf_id);
             let new_child_id = new_child.compute_node_id::<H>(self.version);
             self.put_node(&new_child_id, new_child)?;
 
@@ -230,7 +219,7 @@ impl<H: Hasher> HOTTree<H> {
             self.propagate_pointer_updates(std::mem::take(stack), NodeRef::Real(new_parent_id))
         } else {
             // Parent Pull Up
-            if parent_node.len() < 32 {
+            if parent_node.len() < crate::config::K {
                 let bi_node = BiNode::from_existing_and_new(
                     diff_bit,
                     existing_key,
@@ -239,8 +228,10 @@ impl<H: Hasher> HOTTree<H> {
                     bi_node_height,
                 );
 
-                let insert_info = parent_node.get_insert_information(affected_index, diff_bit, true);
-                let mut new_node = parent_node.with_new_entry_from_info(&insert_info, bi_node.right);
+                let insert_info =
+                    parent_node.get_insert_information(affected_index, diff_bit, true);
+                let mut new_node =
+                    parent_node.with_new_entry_from_info(&insert_info, bi_node.right);
                 new_node.children[affected_index] = bi_node.left;
 
                 let new_node_id = new_node.compute_node_id::<H>(self.version);
@@ -277,7 +268,7 @@ impl<H: Hasher> HOTTree<H> {
         insert_info: &crate::node::InsertInformation,
         leaf_id: NodeId,
     ) -> Result<()> {
-        if node.len() >= 32 {
+        if node.len() >= crate::config::K {
             return self.handle_overflow_normal_insert_ref(
                 stack,
                 current_ref,
@@ -313,7 +304,7 @@ impl<H: Hasher> HOTTree<H> {
             find_first_differing_bit(&affected_key, key).expect("Keys must be different");
         let new_bit_value = extract_bit(key, diff_bit);
 
-        if node.len() >= 32 {
+        if node.len() >= crate::config::K {
             let insert_info = node.get_insert_information(affected_index, diff_bit, new_bit_value);
             return self.handle_overflow_with_stack_ref(
                 stack,

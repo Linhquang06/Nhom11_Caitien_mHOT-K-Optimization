@@ -20,7 +20,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[cfg(feature = "immediate")]
-use persistent_hot::tree::{HashingMode, HOTTree};
+use persistent_hot::tree::{HOTTree, HashingMode};
 
 /// Test scale
 #[cfg(feature = "immediate")]
@@ -55,10 +55,7 @@ fn generate_test_data(count: usize) -> Vec<([u8; 32], Vec<u8>)> {
 
 /// Run single benchmark
 #[cfg(feature = "immediate")]
-fn run_benchmark(
-    mode: HashingMode,
-    test_data: &[([u8; 32], Vec<u8>)],
-) -> Duration {
+fn run_benchmark(mode: HashingMode, test_data: &[([u8; 32], Vec<u8>)]) -> Duration {
     let db = Arc::new(kvdb_memorydb::create(1));
     let mut tree: HOTTree = HOTTree::with_mode(db, 0, mode);
 
@@ -98,7 +95,10 @@ fn benchmark_with_iterations(
 #[cfg(feature = "immediate")]
 fn main() {
     println!("=== Immediate vs Deferred Hashing Mode Performance Comparison ===\n");
-    println!("Config: {} iterations, value size = {} bytes\n", ITERATIONS, VALUE_SIZE);
+    println!(
+        "Config: {} iterations, value size = {} bytes\n",
+        ITERATIONS, VALUE_SIZE
+    );
 
     // Print header
     println!(

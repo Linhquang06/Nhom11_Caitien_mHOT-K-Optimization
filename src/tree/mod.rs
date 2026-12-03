@@ -31,7 +31,7 @@ mod overflow_immediate;
 
 // Re-export public API
 pub use self::analysis::{LeafPathInfo, StructureAnalysisResult};
-pub use self::core::{CommitCachePolicy, HOTTree, HashingMode, InsertStackEntry, PathNodeInfo};
-pub use self::iter::{HOTIterator, IterStackEntry};
 #[cfg(feature = "async-flush")]
 pub use self::core::AsyncFlushManager;
+pub use self::core::{CommitCachePolicy, HOTTree, HashingMode, InsertStackEntry, PathNodeInfo};
+pub use self::iter::{HOTIterator, IterStackEntry};

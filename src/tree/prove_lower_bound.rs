@@ -25,7 +25,7 @@ struct ProofPathEntry {
     /// Node's extraction_masks
     extraction_masks: [u64; 4],
     /// Node's sparse_partial_keys
-    sparse_partial_keys: Vec<u32>,
+    sparse_partial_keys: Vec<crate::config::PKey>,
     /// Node's child_leaf_counts (V3 addition)
     child_leaf_counts: Vec<u32>,
     /// Node's height
@@ -548,7 +548,6 @@ mod tests {
     /// Attack: Claim result = None (no successor)
     #[test]
     fn test_attack_fake_no_successor() {
-
         let mut tree = create_test_tree();
 
         tree.insert(&key_with_first_byte(0x20), b"v20".to_vec())
@@ -568,7 +567,10 @@ mod tests {
         // Verify correct proof passes
         assert!(proof.verify::<Blake3Hasher>(&root_id));
         assert!(proof.result.is_some());
-        assert_eq!(proof.result.as_ref().unwrap().key, key_with_first_byte(0x40));
+        assert_eq!(
+            proof.result.as_ref().unwrap().key,
+            key_with_first_byte(0x40)
+        );
 
         // Attack: Tamper with proof, claim result = None
         proof.result = None;

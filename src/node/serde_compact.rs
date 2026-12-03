@@ -14,47 +14,48 @@ use std::fmt;
 
 use super::core::PersistentHOTNode;
 use super::types::NodeRef;
+use crate::config::{mask_for_len, Mask, PKey, K};
 
 /// Compress sparse keys to byte array based on span
-fn pack_sparse_keys(keys: &[u32], span: u32) -> Vec<u8> {
-    if span <= 8 {
-        // 1 byte per key
-        keys.iter().map(|&k| k as u8).collect()
+fn pack_sparse_keys(keys: &[PKey], span: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let width = if span <= 8 {
+        1
     } else if span <= 16 {
-        // 2 bytes per key (LE)
-        let mut bytes = Vec::with_capacity(keys.len() * 2);
-        for &k in keys {
-            bytes.extend_from_slice(&(k as u16).to_le_bytes());
-        }
-        bytes
+        2
+    } else if span <= 32 {
+        4
     } else {
-        // 4 bytes per key (LE)
-        let mut bytes = Vec::with_capacity(keys.len() * 4);
-        for &k in keys {
-            bytes.extend_from_slice(&k.to_le_bytes());
-        }
-        bytes
+        8
+    };
+
+    bytes.reserve(keys.len() * width);
+    for &key in keys {
+        let value = key as u64;
+        bytes.extend_from_slice(&value.to_le_bytes()[..width]);
     }
+    bytes
 }
 
-/// Decompress sparse keys from byte array based on span
-fn unpack_sparse_keys(bytes: &[u8], span: u32) -> Vec<u32> {
-    if span <= 8 {
-        // 1 byte per key
-        bytes.iter().map(|&b| b as u32).collect()
+fn unpack_sparse_keys(bytes: &[u8], span: u32) -> Vec<PKey> {
+    let width = if span <= 8 {
+        1
     } else if span <= 16 {
-        // 2 bytes per key (LE)
-        bytes
-            .chunks_exact(2)
-            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]) as u32)
-            .collect()
+        2
+    } else if span <= 32 {
+        4
     } else {
-        // 4 bytes per key (LE)
-        bytes
-            .chunks_exact(4)
-            .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
-            .collect()
-    }
+        8
+    };
+
+    bytes
+        .chunks_exact(width)
+        .map(|chunk| {
+            let mut raw = [0u8; 8];
+            raw[..width].copy_from_slice(chunk);
+            u64::from_le_bytes(raw) as PKey
+        })
+        .collect()
 }
 
 /// Calculate span from extraction_masks
@@ -127,28 +128,27 @@ impl<'de> Deserialize<'de> for PersistentHOTNode {
                     .next_element()?
                     .ok_or_else(|| de::Error::invalid_length(4, &self))?;
 
-                let mut sparse_partial_keys = [0u32; 32];
-                for (i, &k) in keys_vec.iter().enumerate().take(32) {
+                let mut sparse_partial_keys = [0 as PKey; K];
+                for (i, &k) in keys_vec.iter().enumerate().take(K) {
                     sparse_partial_keys[i] = k;
                 }
 
                 let len = children_vec.len();
-                let mut children = [NodeRef::default(); 32];
-                for (i, child) in children_vec.into_iter().enumerate().take(32) {
+                let mut children = [NodeRef::default(); K];
+                for (i, child) in children_vec.into_iter().enumerate().take(K) {
                     children[i] = child;
                 }
 
-                let used_entries_mask = if len == 0 {
-                    0
-                } else if len >= 32 {
-                    u32::MAX
-                } else {
-                    (1u32 << len) - 1
-                };
+                if len > K || keys_vec.len() < len || child_leaf_count_vec.len() < len {
+                    return Err(de::Error::custom(
+                        "serialized HOT node exceeds configured fanout or has inconsistent arrays",
+                    ));
+                }
+                let used_entries_mask: Mask = mask_for_len(len);
 
                 // child_leaf_count: fill from Vec to fixed array
-                let mut child_leaf_count = [0u32; 32];
-                for (i, &count) in child_leaf_count_vec.iter().enumerate().take(32) {
+                let mut child_leaf_count = [0u32; K];
+                for (i, &count) in child_leaf_count_vec.iter().enumerate().take(K) {
                     child_leaf_count[i] = count;
                 }
 
@@ -183,12 +183,12 @@ mod tests {
 
     #[test]
     fn test_compact_roundtrip() {
-        for len in [1, 2, 4, 8, 16, 24, 32] {
+        for len in [1, 2, 4, 8, 16, K] {
             let mut node = PersistentHOTNode::empty(1);
             node.extraction_masks = [0x0102030405060708u64, 0x1112131415161718, 0, 0];
             for i in 0..len {
                 let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-                node.push_entry((i * 100) as u32, NodeRef::Real(fake_id));
+                node.push_entry((i * 100) as PKey, NodeRef::Real(fake_id));
                 // Set child_leaf_count to test values
                 node.child_leaf_count[i] = (i as u32 + 1) * 10;
             }
@@ -214,43 +214,43 @@ mod tests {
         node1.push_entry(42, NodeRef::Real(fake_id));
         let bytes1 = bincode_config().serialize(&node1).unwrap();
 
-        let mut node32 = PersistentHOTNode::empty(1);
-        for i in 0..32 {
+        let mut node_full = PersistentHOTNode::empty(1);
+        for i in 0..K {
             let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-            node32.push_entry(i as u32, NodeRef::Real(fake_id));
+            node_full.push_entry(i as PKey, NodeRef::Real(fake_id));
         }
-        let bytes32 = bincode_config().serialize(&node32).unwrap();
+        let bytes_full = bincode_config().serialize(&node_full).unwrap();
 
         println!(
-            "Compact: len=1: {} bytes, len=32: {} bytes",
+            "Compact: len=1: {} bytes, len=K: {} bytes",
             bytes1.len(),
-            bytes32.len()
+            bytes_full.len()
         );
-        assert!(bytes1.len() < bytes32.len() / 2);
+        assert!(bytes1.len() < bytes_full.len() / 2);
     }
 
     #[test]
     fn test_pack_unpack_sparse_keys() {
         // Test u8 packing (span <= 8)
         let keys = [0u32, 128, 255, 1];
-        let packed = pack_sparse_keys(&keys, 8);
+        let packed = pack_sparse_keys(&keys.map(|x| x as PKey), 8);
         assert_eq!(packed.len(), 4); // 1 byte per key
         let unpacked = unpack_sparse_keys(&packed, 8);
-        assert_eq!(unpacked, keys);
+        assert_eq!(unpacked, keys.map(|x| x as PKey));
 
         // Test u16 packing (span <= 16)
         let keys = [0u32, 1000, 65535, 256];
-        let packed = pack_sparse_keys(&keys, 16);
+        let packed = pack_sparse_keys(&keys.map(|x| x as PKey), 16);
         assert_eq!(packed.len(), 8); // 2 bytes per key
         let unpacked = unpack_sparse_keys(&packed, 16);
-        assert_eq!(unpacked, keys);
+        assert_eq!(unpacked, keys.map(|x| x as PKey));
 
         // Test u32 packing (span > 16)
         let keys = [0u32, 100000, 0xFFFFFFFF, 0x12345678];
-        let packed = pack_sparse_keys(&keys, 32);
+        let packed = pack_sparse_keys(&keys.map(|x| x as PKey), 32);
         assert_eq!(packed.len(), 16); // 4 bytes per key
         let unpacked = unpack_sparse_keys(&packed, 32);
-        assert_eq!(unpacked, keys);
+        assert_eq!(unpacked, keys.map(|x| x as PKey));
     }
 
     #[test]
@@ -260,7 +260,7 @@ mod tests {
         node_u8.extraction_masks = [0xF0_00_00_00_00_00_00_00u64, 0, 0, 0]; // 4 bits
         for i in 0..8 {
             let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-            node_u8.push_entry(i as u32, NodeRef::Real(fake_id));
+            node_u8.push_entry(i as PKey, NodeRef::Real(fake_id));
         }
 
         // span = 12 (fits in u16) - 12 disc bits
@@ -268,7 +268,7 @@ mod tests {
         node_u16.extraction_masks = [0xFF_F0_00_00_00_00_00_00u64, 0, 0, 0]; // 12 bits
         for i in 0..8 {
             let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-            node_u16.push_entry(i as u32, NodeRef::Real(fake_id));
+            node_u16.push_entry(i as PKey, NodeRef::Real(fake_id));
         }
 
         // span = 24 (needs u32) - 24 disc bits
@@ -276,7 +276,7 @@ mod tests {
         node_u32.extraction_masks = [0xFF_FF_FF_00_00_00_00_00u64, 0, 0, 0]; // 24 bits
         for i in 0..8 {
             let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-            node_u32.push_entry(i as u32, NodeRef::Real(fake_id));
+            node_u32.push_entry(i as PKey, NodeRef::Real(fake_id));
         }
 
         let bytes_u8 = bincode_config().serialize(&node_u8).unwrap();
@@ -302,9 +302,18 @@ mod tests {
         assert_eq!(restored_u32.len(), node_u32.len());
 
         for i in 0..8 {
-            assert_eq!(restored_u8.sparse_partial_keys[i], node_u8.sparse_partial_keys[i]);
-            assert_eq!(restored_u16.sparse_partial_keys[i], node_u16.sparse_partial_keys[i]);
-            assert_eq!(restored_u32.sparse_partial_keys[i], node_u32.sparse_partial_keys[i]);
+            assert_eq!(
+                restored_u8.sparse_partial_keys[i],
+                node_u8.sparse_partial_keys[i]
+            );
+            assert_eq!(
+                restored_u16.sparse_partial_keys[i],
+                node_u16.sparse_partial_keys[i]
+            );
+            assert_eq!(
+                restored_u32.sparse_partial_keys[i],
+                node_u32.sparse_partial_keys[i]
+            );
         }
     }
 
@@ -312,11 +321,11 @@ mod tests {
     fn test_child_leaf_count_roundtrip() {
         // Test various values of child_leaf_count
         let test_cases: Vec<Vec<u32>> = vec![
-            vec![1],                              // Single-leaf node
-            vec![1, 1],                           // Two-leaf node
-            vec![100, 200, 300, 400],             // Node with height > 1
-            vec![0, 1, u32::MAX, 1000],           // Boundary values
-            (0..32).map(|i| i * 1000).collect(),  // Full node
+            vec![1],                                   // Single-leaf node
+            vec![1, 1],                                // Two-leaf node
+            vec![100, 200, 300, 400],                  // Node with height > 1
+            vec![0, 1, u32::MAX, 1000],                // Boundary values
+            (0..K).map(|i| i as u32 * 1000).collect(), // Full node
         ];
 
         for counts in test_cases {
@@ -326,7 +335,7 @@ mod tests {
 
             for i in 0..len {
                 let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-                node.push_entry(i as u32, NodeRef::Real(fake_id));
+                node.push_entry(i as PKey, NodeRef::Real(fake_id));
                 node.child_leaf_count[i] = counts[i];
             }
 
@@ -343,7 +352,7 @@ mod tests {
             }
 
             // Ensure unused slots remain 0
-            for i in len..32 {
+            for i in len..K {
                 assert_eq!(
                     restored.child_leaf_count[i], 0,
                     "unused slot child_leaf_count[{}] should be 0, got {}",
@@ -361,7 +370,7 @@ mod tests {
 
         for i in 0..2 {
             let fake_id = NodeId::leaf(0, &[i as u8; 32]);
-            node.push_entry(i as u32, NodeRef::Real(fake_id));
+            node.push_entry(i as PKey, NodeRef::Real(fake_id));
             node.child_leaf_count[i] = 1; // Each child is a leaf
         }
 

@@ -15,6 +15,7 @@ pub mod range;
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::PKey;
 use crate::hash::Hasher;
 use crate::node::{LeafData, NodeId, PersistentHOTNode};
 
@@ -66,7 +67,7 @@ pub(crate) fn compute_merkle_root_from_proof<H: Hasher>(
 /// Optimization: Use incremental Hash API to avoid temporary buffer allocation, consistent with PersistentHOTNode::compute_content_hash
 pub(crate) fn compute_node_content_hash<H: Hasher>(
     extraction_masks: &[u64; 4],
-    sparse_partial_keys: &[u32],
+    sparse_partial_keys: &[PKey],
     children_merkle_root: &[u8; 32],
     child_leaf_counts: &[u32],
 ) -> [u8; 32] {
@@ -94,8 +95,8 @@ pub(crate) fn compute_node_content_hash<H: Hasher>(
 }
 
 /// Compute dense key (using PEXT logic)
-pub(crate) fn compute_dense_key(key: &[u8; 32], extraction_masks: &[u64; 4]) -> u32 {
-    let mut dense = 0u32;
+pub(crate) fn compute_dense_key(key: &[u8; 32], extraction_masks: &[u64; 4]) -> PKey {
+    let mut dense = 0 as PKey;
     let mut bit_pos = 0u32;
 
     for (chunk_idx, &mask) in extraction_masks.iter().enumerate() {
@@ -103,17 +104,14 @@ pub(crate) fn compute_dense_key(key: &[u8; 32], extraction_masks: &[u64; 4]) -> 
             continue;
         }
 
-        let key_chunk = u64::from_be_bytes(
-            key[chunk_idx * 8..(chunk_idx + 1) * 8]
-                .try_into()
-                .unwrap(),
-        );
+        let key_chunk =
+            u64::from_be_bytes(key[chunk_idx * 8..(chunk_idx + 1) * 8].try_into().unwrap());
 
         let mut m = mask;
         while m != 0 {
             let bit = m.trailing_zeros();
             if (key_chunk >> bit) & 1 != 0 {
-                dense |= 1 << bit_pos;
+                dense |= (1 as PKey) << bit_pos;
             }
             bit_pos += 1;
             m &= m - 1;
@@ -124,7 +122,7 @@ pub(crate) fn compute_dense_key(key: &[u8; 32], extraction_masks: &[u64; 4]) -> 
 }
 
 /// Search in sparse keys (returns matching index)
-pub(crate) fn search_in_sparse_keys(dense_key: u32, sparse_keys: &[u32]) -> usize {
+pub(crate) fn search_in_sparse_keys(dense_key: PKey, sparse_keys: &[PKey]) -> usize {
     for i in (0..sparse_keys.len()).rev() {
         let sparse = sparse_keys[i];
         if (dense_key & sparse) == sparse {
@@ -144,7 +142,7 @@ pub struct NodeProofEntry {
     pub extraction_masks: [u64; 4],
 
     /// Sparse partial keys of all children (used to compute content_hash)
-    pub sparse_partial_keys: Vec<u32>,
+    pub sparse_partial_keys: Vec<crate::config::PKey>,
 
     /// Leaf counts of all children (used to compute content_hash and Range Proof)
     ///
@@ -168,13 +166,13 @@ impl NodeProofEntry {
     /// Formula:
     /// - child_index: 1 byte
     /// - extraction_masks: 32 bytes
-    /// - sparse_partial_keys: num_children * 4 bytes
+    /// - sparse_partial_keys: num_children * size_of::<PKey>() bytes
     /// - height: 1 byte
     /// - version: 8 bytes
     /// - merkle_siblings: log2(num_children) * 32 bytes
     pub fn calc_size(&self) -> usize {
         let fixed = 1 + 32 + 1 + 8;
-        let keys_size = self.sparse_partial_keys.len() * 4;
+        let keys_size = self.sparse_partial_keys.len() * core::mem::size_of::<PKey>();
         let siblings_size = self.merkle_siblings.len() * 32;
         fixed + keys_size + siblings_size
     }
@@ -265,8 +263,11 @@ impl HOTProof {
         }
 
         let root_entry = &self.path[0];
-        let computed_root_id =
-            NodeId::internal_with_height(root_entry.version, root_entry.height, &child_content_hash);
+        let computed_root_id = NodeId::internal_with_height(
+            root_entry.version,
+            root_entry.height,
+            &child_content_hash,
+        );
 
         &computed_root_id == root_id
     }

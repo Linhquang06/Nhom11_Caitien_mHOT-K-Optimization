@@ -64,8 +64,10 @@ impl<H: Hasher> HOTTree<H> {
 
         while !current_level.is_empty() {
             let mut level_nodes: Vec<MultiProofNodeEntry> = Vec::new();
-            let mut next_level: BTreeMap<Vec<u8>, (NodeRef, BTreeSet<[u8; 32]>, Option<(u16, u8)>)> =
-                BTreeMap::new();
+            let mut next_level: BTreeMap<
+                Vec<u8>,
+                (NodeRef, BTreeSet<[u8; 32]>, Option<(u16, u8)>),
+            > = BTreeMap::new();
 
             // Record number of nodes in current level, used for next level's parent_node_index
             let mut current_node_index: u16 = 0;
@@ -122,7 +124,10 @@ impl<H: Hasher> HOTTree<H> {
                         // Generate compact multiproof
                         let children_multiproof = CompactMultiproof::generate::<H>(
                             &child_hashes,
-                            &traversed_indices.iter().map(|&i| i as usize).collect::<Vec<_>>(),
+                            &traversed_indices
+                                .iter()
+                                .map(|&i| i as usize)
+                                .collect::<Vec<_>>(),
                         );
 
                         level_nodes.push(MultiProofNodeEntry {
@@ -368,11 +373,13 @@ mod tests {
         let mut tree = create_test_tree();
 
         // Insert enough keys to create multi-level tree
-        let keys: Vec<[u8; 32]> = (0..20).map(|i| {
-            let mut key = [0u8; 32];
-            key[0] = (i * 10) as u8;
-            key
-        }).collect();
+        let keys: Vec<[u8; 32]> = (0..20)
+            .map(|i| {
+                let mut key = [0u8; 32];
+                key[0] = (i * 10) as u8;
+                key
+            })
+            .collect();
 
         for (i, key) in keys.iter().enumerate() {
             tree.insert(key, format!("value_{}", i).into_bytes())

@@ -136,3 +136,28 @@ fn pdep64_soft(mut source: u64, mut mask: u64) -> u64 {
 fn pdep32_soft(source: u32, mask: u32) -> u32 {
     pdep64_soft(source as u64, mask as u64) as u32
 }
+
+// Width-independent helpers used by configurable HOT nodes.
+#[cfg(feature = "k64")]
+#[inline]
+pub fn pext_key(source: crate::config::PKey, mask: crate::config::Mask) -> crate::config::PKey {
+    pext64(source, mask)
+}
+
+#[cfg(not(feature = "k64"))]
+#[inline]
+pub fn pext_key(source: crate::config::PKey, mask: crate::config::Mask) -> crate::config::PKey {
+    pext32(source, mask)
+}
+
+#[cfg(feature = "k64")]
+#[inline]
+pub fn pdep_key(source: crate::config::PKey, mask: crate::config::Mask) -> crate::config::PKey {
+    pdep64(source, mask)
+}
+
+#[cfg(not(feature = "k64"))]
+#[inline]
+pub fn pdep_key(source: crate::config::PKey, mask: crate::config::Mask) -> crate::config::PKey {
+    pdep32(source, mask)
+}
