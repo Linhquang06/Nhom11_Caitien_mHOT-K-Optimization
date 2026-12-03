@@ -158,3 +158,5 @@ mod authdb_impl {
         }
     }
 }
+
+pub mod config;

@@ -70,4 +70,7 @@ parallel-commit = ["rayon"]  # Enable parallel commit
 unbounded-cache = []  # Use FxHashMap instead of LruCache (no size limit)
 node-stats = []  # Enable node statistics collection (for optimization feasibility analysis)
 async-flush = []  # Enable async flush (using std::sync::mpsc and std::thread)
+k16 = []
+k32 = []
+k64 = []
 immediate = []  # Enable Immediate hash mode (default only includes Deferred mode)
