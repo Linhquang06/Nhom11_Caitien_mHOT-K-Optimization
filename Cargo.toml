@@ -1,0 +1,73 @@
+[package]
+name = "persistent-hot"
+version = "0.1.0"
+edition = "2021"
+description = "Persistent Height Optimized Trie (HOT) implementation"
+license = "MIT"
+
+[dependencies]
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+bincode = "1.3"
+
+# Hash functions
+blake3 = "=1.4.1"
+tiny-keccak = { version = "2.0", features = ["keccak"] }
+
+# KV storage interface (optional, for CachedNodeStore)
+kvdb = { workspace = true, optional = true }
+kvdb-memorydb = { workspace = true, optional = true }
+
+# Random number generation (for nurgle-analysis)
+rand = "0.8"
+
+# Hex encoding (for nurgle-analysis output)
+hex = "0.4"
+
+# AuthDB trait (optional, for benchmark integration)
+authdb-trait = { path = "../authdb-trait", optional = true }
+
+# High-performance HashMap (for deferred hashing pending nodes)
+rustc-hash = "2.0"
+
+# LRU Cache (main implementation, hashlink + FxHasher)
+hashlink = "0.7"      # MSRV 1.36, faster LRU implementation
+
+# Parallel processing (for parallel commit)
+rayon = { version = ">=1.5", optional = true }
+
+[dev-dependencies]
+kvdb-memorydb = { workspace = true }
+criterion = "0.3"
+# Alternative cache implementations (for benchmark comparison only)
+lru = "0.7"           # Original LRU implementation, for baseline comparison
+sieve-cache = "1.1"   # MSRV 1.60, SIEVE algorithm
+caches = "0.2"        # ARC (Adaptive Replacement Cache)
+wtinylfu = "0.2"      # W-TinyLFU algorithm
+arc-cache = "0.2"     # Another ARC implementation
+# RocksDB (for comparison)
+cfx-kvdb-rocksdb = { path = "../../asb-backend/cfx-kvdb-rocksdb" }
+tempdir = "0.3"
+
+[[bench]]
+name = "simd_bench"
+harness = false
+
+[[bench]]
+name = "cache_bench"
+harness = false
+
+[[bench]]
+name = "commit_hotspots_bench"
+harness = false
+
+[features]
+default = ["kvdb-backend"]
+kvdb-backend = ["kvdb", "kvdb-memorydb"]
+authdb = ["authdb-trait"]
+metrics = []  # Enable performance metrics like copy count
+parallel-commit = ["rayon"]  # Enable parallel commit
+unbounded-cache = []  # Use FxHashMap instead of LruCache (no size limit)
+node-stats = []  # Enable node statistics collection (for optimization feasibility analysis)
+async-flush = []  # Enable async flush (using std::sync::mpsc and std::thread)
+immediate = []  # Enable Immediate hash mode (default only includes Deferred mode)
