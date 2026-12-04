@@ -5,6 +5,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::config::K;
+
 /// Packing estimate result
 #[derive(Debug, Clone)]
 pub struct PackingEstimate {
@@ -44,7 +46,7 @@ pub struct NodeStats {
 
     /// Entries (len) distribution
     /// len_counts[l] = number of nodes with len=l
-    len_counts: [AtomicU64; 33],
+    len_counts: [AtomicU64; K + 1],
 
     /// Total size of nodes corresponding to height (for packing estimation)
     /// height_sizes[h] = sum of serialized sizes of all height=h nodes
@@ -82,7 +84,7 @@ impl NodeStats {
         Self {
             size_buckets: atomic_array!(33),
             height_counts: atomic_array!(16),
-            len_counts: atomic_array!(33),
+            len_counts: atomic_array!(K + 1),
             height_sizes: atomic_array!(16),
             lol_candidates: AtomicU64::new(0),
             total_internal_nodes: AtomicU64::new(0),
@@ -114,7 +116,7 @@ impl NodeStats {
         self.height_sizes[h].fetch_add(size as u64, Ordering::Relaxed);
 
         // Entries distribution
-        self.len_counts[len.min(32)].fetch_add(1, Ordering::Relaxed);
+        self.len_counts[len.min(K)].fetch_add(1, Ordering::Relaxed);
 
         // Total count
         self.total_internal_nodes.fetch_add(1, Ordering::Relaxed);
@@ -226,8 +228,8 @@ impl NodeStats {
 
     /// Get entries distribution (for reporting)
     pub fn len_distribution(&self) -> Vec<(usize, u64)> {
-        let mut result = Vec::with_capacity(33);
-        for len in 0..=32 {
+        let mut result = Vec::with_capacity(K + 1);
+        for len in 0..=K {
             let count = self.len_counts[len].load(Ordering::Relaxed);
             if count > 0 {
                 result.push((len, count));

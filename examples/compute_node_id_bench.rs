@@ -38,7 +38,7 @@ fn bench_breakdown() {
     // Create nodes of different sizes
     let small_node = create_node(2); // 2 children
     let medium_node = create_node(16); // 16 children
-    let large_node = create_node(32); // 32 children (full node)
+    let large_node = create_node(persistent_hot::config::K); // K children (full node)
 
     println!(
         "| Node Size | Serialize | Blake3 | Keccak | Total(B3) | Total(K) | Serialize Ratio(B3) |"
@@ -47,10 +47,11 @@ fn bench_breakdown() {
         "|-----------|-----------|--------|--------|-----------|----------|---------------------|"
     );
 
+    let full_label = format!("{} children", persistent_hot::config::K);
     for (name, node) in [
         ("2 children", &small_node),
         ("16 children", &medium_node),
-        ("32 children", &large_node),
+        (full_label.as_str(), &large_node),
     ] {
         let count = 1000;
 
@@ -237,7 +238,7 @@ fn bench_compute<H: Hasher + Sync>(nodes: &[PersistentHOTNode]) -> (u128, u128) 
         par_times.iter().map(|d| d.as_micros()).sum::<u128>() / ITERATIONS as u128
     };
 
-    #[cfg(not(feature = "rayon"))]
+    #[cfg(not(feature = "parallel-commit"))]
     let par_avg = seq_avg;
 
     (seq_avg, par_avg)
@@ -295,7 +296,7 @@ fn bench_realistic<H: Hasher + Sync>(
         par_times.iter().map(|d| d.as_micros()).sum::<u128>() / ITERATIONS as u128
     };
 
-    #[cfg(not(feature = "rayon"))]
+    #[cfg(not(feature = "parallel-commit"))]
     let par_avg = seq_avg;
 
     (seq_avg, par_avg)

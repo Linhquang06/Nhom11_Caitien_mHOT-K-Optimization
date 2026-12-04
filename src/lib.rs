@@ -1,3 +1,17 @@
+#![cfg_attr(
+    all(needs_stdsimd_avx512, target_arch = "x86_64", target_feature = "avx512f"),
+    feature(stdsimd, avx512_target_feature)
+)]
+#![cfg_attr(
+    all(needs_stdarch_avx512, target_arch = "x86_64", target_feature = "avx512f"),
+    feature(stdarch_x86_avx512, avx512_target_feature)
+)]
+
+#![cfg_attr(
+    all(needs_avx512_feature, target_arch = "x86_64"),
+    feature(stdsimd, avx512_target_feature)
+)]
+
 //! PersistentHOT: Persistent Rust Implementation of Height Optimized Trie
 //!
 //! This crate implements a persistent version of HOT (Height Optimized Trie),
@@ -52,7 +66,10 @@ pub use node::{
 };
 
 // simd.rs exports
-pub use simd::{simd_find_insert_position, simd_search, simd_search_scalar};
+pub use simd::{
+    find_insert_position_scalar, simd_backend_name, simd_find_insert_position, simd_search,
+    simd_search_scalar,
+};
 
 // store.rs exports
 pub use store::{Result as StoreResult, StoreError};

@@ -205,11 +205,12 @@ fn main() {
     }
 
     // ========== Pull Up Availability Analysis ==========
-    println!("\n========== Pull Up Availability Analysis (k=32) ==========");
+    let k = persistent_hot::config::K;
+    println!("\n========== Pull Up Availability Analysis (k={}) ==========", k);
 
     eprintln!("\nAnalyzing pull up availability...");
     let start = Instant::now();
-    let pullup = tree.analyze_pullup_availability(32).unwrap();
+    let pullup = tree.analyze_pullup_availability(k).unwrap();
     let analyze_time = start.elapsed();
     eprintln!("Analyze time: {:.2}s", analyze_time.as_secs_f64());
 
@@ -219,7 +220,8 @@ fn main() {
 
     println!("\nNode classification:");
     println!(
-        "  Already sufficient (max_span >= 32): {} ({:.2}%)",
+        "  Already sufficient (max_span >= {}): {} ({:.2}%)",
+        k,
         pullup.already_sufficient,
         pullup.already_sufficient as f64 / total_nodes as f64 * 100.0
     );
