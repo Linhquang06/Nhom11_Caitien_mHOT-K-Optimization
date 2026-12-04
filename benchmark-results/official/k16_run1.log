@@ -1,0 +1,73 @@
+    Finished bench [optimized + debuginfo] target(s) in 1.63s
+     Running benches/commit_hotspots_bench.rs (/home/quanglinh/work/authenticated-storage-benchmarks-paper-artifact-v1.0.0/target/release/deps/commit_hotspots_bench-e940d1a0e7fa2b90)
+WARNING: HTML report generation will become a non-default optional feature in Criterion.rs 0.4.0.
+This feature is being moved to cargo-criterion (https://github.com/bheisler/cargo-criterion) and will be optional in a future version of Criterion.rs. To silence this warning, either switch to cargo-criterion or enable the 'html_reports' feature in your Cargo.toml.
+
+Gnuplot not found, using plotters backend
+Benchmarking commit_hotspots/commit_only_10000
+Benchmarking commit_hotspots/commit_only_10000: Warming up for 5.0000 s
+Benchmarking commit_hotspots/commit_only_10000: Collecting 30 samples in estimated 20.900 s (1395 iterations)
+Benchmarking commit_hotspots/commit_only_10000: Analyzing
+commit_hotspots/commit_only_10000
+                        time:   [9.3033 ms 9.9382 ms 10.528 ms]
+                        thrpt:  [949.89 Kelem/s 1.0062 Melem/s 1.0749 Melem/s]
+                 change:
+                        time:   [+24.468% +36.931% +50.014%] (p = 0.00 < 0.05)
+                        thrpt:  [-33.340% -26.971% -19.658%]
+                        Performance has regressed.
+Benchmarking commit_hotspots/commit_only_50000
+Benchmarking commit_hotspots/commit_only_50000: Warming up for 5.0000 s
+Benchmarking commit_hotspots/commit_only_50000: Collecting 30 samples in estimated 22.727 s (240 iterations)
+Benchmarking commit_hotspots/commit_only_50000: Analyzing
+commit_hotspots/commit_only_50000
+                        time:   [71.254 ms 72.856 ms 74.389 ms]
+                        thrpt:  [672.15 Kelem/s 686.29 Kelem/s 701.71 Kelem/s]
+                 change:
+                        time:   [+57.617% +67.290% +77.206%] (p = 0.00 < 0.05)
+                        thrpt:  [-43.569% -40.224% -36.555%]
+                        Performance has regressed.
+Found 6 outliers among 30 measurements (20.00%)
+  1 (3.33%) low severe
+  2 (6.67%) low mild
+  3 (10.00%) high mild
+Benchmarking commit_hotspots/commit_only_100000
+Benchmarking commit_hotspots/commit_only_100000: Warming up for 5.0000 s
+Benchmarking commit_hotspots/commit_only_100000: Collecting 30 samples in estimated 24.783 s (120 iterations)
+Benchmarking commit_hotspots/commit_only_100000: Analyzing
+commit_hotspots/commit_only_100000
+                        time:   [153.55 ms 156.55 ms 159.01 ms]
+                        thrpt:  [628.90 Kelem/s 638.76 Kelem/s 651.26 Kelem/s]
+                 change:
+                        time:   [+13.963% +17.638% +21.717%] (p = 0.00 < 0.05)
+                        thrpt:  [-17.842% -14.994% -12.252%]
+                        Performance has regressed.
+Found 2 outliers among 30 measurements (6.67%)
+  1 (3.33%) low severe
+  1 (3.33%) low mild
+Benchmarking commit_hotspots/commit_only_500000
+Benchmarking commit_hotspots/commit_only_500000: Warming up for 5.0000 s
+
+Warning: Unable to complete 30 samples in 20.0s. You may wish to increase target time to 40.5s, or reduce sample count to 10.
+Benchmarking commit_hotspots/commit_only_500000: Collecting 30 samples in estimated 40.465 s (30 iterations)
+Benchmarking commit_hotspots/commit_only_500000: Analyzing
+commit_hotspots/commit_only_500000
+                        time:   [1.0743 s 1.1030 s 1.1302 s]
+                        thrpt:  [442.41 Kelem/s 453.31 Kelem/s 465.42 Kelem/s]
+                 change:
+                        time:   [-1.1138% +2.3692% +5.8204%] (p = 0.21 > 0.05)
+                        thrpt:  [-5.5003% -2.3143% +1.1264%]
+                        No change in performance detected.
+Benchmarking commit_hotspots/commit_only_1000000
+Benchmarking commit_hotspots/commit_only_1000000: Warming up for 5.0000 s
+
+Warning: Unable to complete 30 samples in 20.0s. You may wish to increase target time to 88.9s, or reduce sample count to 10.
+Benchmarking commit_hotspots/commit_only_1000000: Collecting 30 samples in estimated 88.940 s (30 iterations)
+Benchmarking commit_hotspots/commit_only_1000000: Analyzing
+commit_hotspots/commit_only_1000000
+                        time:   [2.5708 s 2.6700 s 2.7652 s]
+                        thrpt:  [361.64 Kelem/s 374.54 Kelem/s 388.98 Kelem/s]
+                 change:
+                        time:   [+3.0515% +7.1860% +11.424%] (p = 0.00 < 0.05)
+                        thrpt:  [-10.253% -6.7042% -2.9611%]
+                        Performance has regressed.
+
